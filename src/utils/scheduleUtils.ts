@@ -64,6 +64,8 @@ export const AFTERNOON_OPERATING_START_HOURS = [
   '13:00', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00', '20:00', '21:00'
 ];
 
+export const OPERATING_START_MINUTES = ['00', '15', '30', '45'];
+
 // Paket Sesi Sewa Sepeda 2 Jam Kravent Bike (Order 06:00 - 21:00 WIB, Tutup Maksimal 23:00 WIB)
 export const CINEMA_2HR_SLOTS: TimeSlot[] = [
   { id: 'slot-2h-1', startTime: '06:00', endTime: '08:00', label: '06:00 - 08:00', durationHours: 2, session: 'pagi' },

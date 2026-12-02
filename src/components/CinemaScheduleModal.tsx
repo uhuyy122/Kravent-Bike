@@ -25,7 +25,8 @@ import {
   getOperatingHoursForSession,
   isPastHourToday,
   BookingTimeSession,
-  MAX_BOOKING_START_TIME
+  MAX_BOOKING_START_TIME,
+  OPERATING_START_MINUTES
 } from '../utils/scheduleUtils';
 import { formatRupiah, formatDateIndo } from '../utils/formatters';
 import { getDateRateInfo } from '../utils/pricingUtils';
@@ -418,7 +419,7 @@ export const CinemaScheduleModal: React.FC<CinemaScheduleModalProps> = ({
                       className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold font-mono transition-all shrink-0 ${
                         isPast
                           ? 'bg-slate-100 text-slate-300 border-slate-200 cursor-not-allowed line-through opacity-50'
-                          : startTime === t
+                          : startTime.slice(0, 2) === t.slice(0, 2)
                           ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs scale-105 cursor-pointer'
                           : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100 cursor-pointer'
                       }`}
@@ -427,6 +428,36 @@ export const CinemaScheduleModal: React.FC<CinemaScheduleModalProps> = ({
                     </button>
                   );
                 })}
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] text-slate-500 font-bold shrink-0">Pilih menit:</span>
+                <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none">
+                  {OPERATING_START_MINUTES.map(minute => {
+                    const hour = startTime.slice(0, 2);
+                    const minuteTime = `${hour}:${minute}`;
+                    const isPast = isPastHourToday(selectedDate, minuteTime);
+                    const isAfterMax = minuteTime > MAX_BOOKING_START_TIME;
+                    const isSelected = startTime === minuteTime;
+                    const isDisabled = isPast || isAfterMax;
+                    return (
+                      <button
+                        key={minute}
+                        type="button"
+                        disabled={isDisabled}
+                        onClick={() => setStartTime(minuteTime)}
+                        className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold font-mono transition-all shrink-0 ${
+                          isDisabled
+                            ? 'bg-slate-100 text-slate-300 border-slate-200 cursor-not-allowed line-through'
+                            : isSelected
+                            ? 'bg-emerald-100 text-emerald-800 border-emerald-400'
+                            : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                        }`}
+                      >
+                        :{minute}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
               {selectedDate === todayStr && (
                 <p className="text-[10px] text-slate-500 italic">

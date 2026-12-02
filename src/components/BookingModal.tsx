@@ -35,7 +35,8 @@ import {
   getOperatingHoursForSession,
   isPastHourToday,
   BookingTimeSession,
-  MAX_BOOKING_START_TIME
+  MAX_BOOKING_START_TIME,
+  OPERATING_START_MINUTES
 } from '../utils/scheduleUtils';
 import { OFFICIAL_ADDONS } from '../data/addons';
 import { ADMIN_WHATSAPP_NUMBER } from '../utils/whatsapp';
@@ -81,9 +82,11 @@ export const BookingModal: React.FC<BookingModalProps> = ({
 
   const getDefaultStartTime = (preferredTime?: string) => {
     if (preferredTime) {
-      const [hour] = preferredTime.split(':').map(Number);
-      const clampedHour = Math.min(Math.max(hour, 6), 21);
-      return `${String(clampedHour).padStart(2, '0')}:00`;
+      const [rawHour, rawMinute = '00'] = preferredTime.split(':');
+      const hour = Math.min(Math.max(Number(rawHour), 6), 21);
+      const minute = OPERATING_START_MINUTES.includes(rawMinute) ? rawMinute : '00';
+      if (hour === 21) return '21:00';
+      return `${String(hour).padStart(2, '0')}:${minute}`;
     }
     const curH = new Date().getHours();
     const nextH = Math.min(Math.max(curH + 1, 6), 21);
@@ -251,7 +254,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
   // Auto-switch startTime ke jam aktif pertama jika jam terpilih sudah lewat untuk hari ini
   useEffect(() => {
     const sessionHours = getOperatingHoursForSession(selectedTimeSession);
-    const currentSessionValid = sessionHours.includes(startTime);
+    const currentSessionValid = selectedTimeSession === getSessionForTime(startTime);
 
     if (!currentSessionValid) {
       const fallbackHour = sessionHours.find(t => !isPastHourToday(startDate, t)) || sessionHours[0];
@@ -1111,7 +1114,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                         className={`px-3 py-1.5 rounded-xl border text-xs font-bold font-mono transition-all shrink-0 ${
                           isPast
                             ? 'bg-slate-100 text-slate-300 border-slate-200 cursor-not-allowed line-through opacity-50'
-                            : startTime === t
+                            : startTime.slice(0, 2) === t.slice(0, 2)
                             ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs scale-105 cursor-pointer'
                             : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100 cursor-pointer'
                         }`}
@@ -1120,6 +1123,38 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                       </button>
                     );
                   })}
+                </div>
+                <div className="flex items-center gap-2 pt-0.5">
+                  <span className="text-[10px] font-bold text-slate-500 shrink-0">Pilih menit:</span>
+                  <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none">
+                    {OPERATING_START_MINUTES.map(minute => {
+                      const hour = startTime.slice(0, 2);
+                      const minuteTime = `${hour}:${minute}`;
+                      const isPast = isPastHourToday(startDate, minuteTime);
+                      const isAfterMax = minuteTime > MAX_BOOKING_START_TIME;
+                      const isSelected = startTime === minuteTime;
+                      const isDisabled = isPast || isAfterMax;
+
+                      return (
+                        <button
+                          key={minute}
+                          type="button"
+                          disabled={isDisabled}
+                          onClick={() => setStartTime(minuteTime)}
+                          title={isDisabled ? `Waktu ${minuteTime} tidak tersedia` : `Pilih ${minuteTime} WIB`}
+                          className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold font-mono transition-all shrink-0 ${
+                            isDisabled
+                              ? 'bg-slate-100 text-slate-300 border-slate-200 cursor-not-allowed line-through'
+                              : isSelected
+                              ? 'bg-emerald-100 text-emerald-800 border-emerald-400'
+                              : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                          }`}
+                        >
+                          :{minute}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
                 {startDate === todayStr && (
                   <p className="text-[10px] text-slate-500 italic">

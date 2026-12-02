@@ -36,7 +36,9 @@ import {
   getTodayDateStr,
   checkBikeBookingConflict,
   VALID_OPERATING_START_HOURS,
-  isPastHourToday
+  isPastHourToday,
+  MAX_BOOKING_START_TIME,
+  OPERATING_START_MINUTES
 } from '../utils/scheduleUtils';
 import { compressImageFile } from '../utils/imageCompressor';
 import { BookingModal } from './BookingModal';
@@ -383,7 +385,6 @@ export const Catalog: React.FC = () => {
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none text-xs">
             {VALID_OPERATING_START_HOURS.map(t => {
               const isPast = isPastHourToday(selectedCatalogDate, t);
-              const isSelected = selectedCatalogStartTime === t;
               return (
                 <button
                   key={t}
@@ -394,7 +395,7 @@ export const Catalog: React.FC = () => {
                   className={`px-3 py-1.5 rounded-xl border text-xs font-bold font-mono transition-all shrink-0 ${
                     isPast
                       ? 'bg-slate-100 text-slate-300 border-slate-200 line-through cursor-not-allowed opacity-50'
-                      : isSelected
+                      : selectedCatalogStartTime.slice(0, 2) === t.slice(0, 2)
                       ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs scale-105 cursor-pointer'
                       : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100 cursor-pointer'
                   }`}
@@ -403,6 +404,36 @@ export const Catalog: React.FC = () => {
                 </button>
               );
             })}
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-[11px] font-bold text-slate-500 shrink-0">Pilih menit:</span>
+            <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none">
+              {OPERATING_START_MINUTES.map(minute => {
+                const hour = selectedCatalogStartTime.slice(0, 2);
+                const minuteTime = `${hour}:${minute}`;
+                const isPast = isPastHourToday(selectedCatalogDate, minuteTime);
+                const isAfterMax = minuteTime > MAX_BOOKING_START_TIME;
+                const isSelected = selectedCatalogStartTime === minuteTime;
+                const isDisabled = isPast || isAfterMax;
+                return (
+                  <button
+                    key={minute}
+                    type="button"
+                    disabled={isDisabled}
+                    onClick={() => setSelectedCatalogStartTime(minuteTime)}
+                    className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold font-mono transition-all shrink-0 ${
+                      isDisabled
+                        ? 'bg-slate-100 text-slate-300 border-slate-200 cursor-not-allowed line-through'
+                        : isSelected
+                        ? 'bg-emerald-100 text-emerald-800 border-emerald-400'
+                        : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                    }`}
+                  >
+                    :{minute}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
 
