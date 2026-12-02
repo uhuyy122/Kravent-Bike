@@ -50,6 +50,7 @@ export const Catalog: React.FC = () => {
 
   const isCustomer = currentRole === 'customer';
   const isAdmin = currentRole === 'admin';
+  const isStaffOrAdmin = currentRole === 'admin' || currentRole === 'karyawan';
   const todayStr = getTodayDateStr();
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -201,7 +202,7 @@ export const Catalog: React.FC = () => {
           bookings,
           bike,
           undefined,
-          isAdmin
+          isStaffOrAdmin
         ).hasConflict) ||
       (selectedStatus === 'rented' && bike.status === 'disewa');
 
@@ -230,7 +231,7 @@ export const Catalog: React.FC = () => {
           </h1>
           <p className="text-sm text-slate-300 leading-relaxed">
             {currentRole === 'karyawan'
-              ? 'Mode Staf: Pantau daftar sepeda, ketersediaan unit, jam kosong, dan tarif sewa resmi toko (Hanya Lihat / Read-Only).'
+              ? 'Mode Staff: Kelola booking, armada, jadwal, transaksi, dan ketersediaan sepeda. Akses bagi hasil & finansial tetap khusus Owner.'
               : isCustomer
               ? 'Proses sewa cepat & transparan: Isi nama dulu, pilih sepeda yang diinginkan (bisa lebih dari 2 unit), atur waktu sewa, dan bayar di akhir saat sepeda dikembalikan!'
               : 'Pencatatan rental rombongan / multi-unit. Input nama pemesan, pilih banyak sepeda sekaligus, dan simpan ke sistem.'}
@@ -272,10 +273,9 @@ export const Catalog: React.FC = () => {
           ) : (
             <div className="pt-2">
               <span className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/10 text-zinc-300 text-xs font-semibold border border-white/15">
-                <span>🔒 Mode Staf: Khusus Melihat Status Ketersediaan & Stok Unit (Input & Booking Dilakukan oleh Admin)</span>
+                <span>Mode Staff: Kelola booking, jadwal, dan ketersediaan unit dari katalog ini.</span>
               </span>
             </div>
-          )}
 
           {/* Action Buttons: Booking & Lihat Brosur Poster */}
           <div className="pt-2 flex flex-wrap items-center gap-3">
@@ -528,7 +528,7 @@ export const Catalog: React.FC = () => {
               bookings,
               bike,
               undefined,
-              isAdmin
+              isStaffOrAdmin
             );
             const badge = getBikeStatusBadge(
               bike.status === 'maintenance'
@@ -571,7 +571,7 @@ export const Catalog: React.FC = () => {
                   </span>
 
                   {/* Tombol Upload / Ganti Foto dari Perangkat untuk Admin */}
-                  {isAdmin && (
+                  {isStaffOrAdmin && (
                     <button
                       type="button"
                       onClick={(e) => {
@@ -713,27 +713,6 @@ export const Catalog: React.FC = () => {
                       </div>
                     )}
 
-                    {currentRole === 'karyawan' ? (
-                      <div className="grid grid-cols-2 gap-2">
-                        <button
-                          onClick={() => setDetailBike(bike)}
-                          className="w-full py-2.5 px-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors flex items-center justify-center gap-1 cursor-pointer"
-                          title="Lihat spesifikasi lengkap unit"
-                        >
-                          <Info className="w-3.5 h-3.5 text-slate-500" />
-                          <span>Detail Unit</span>
-                        </button>
-
-                        <button
-                          onClick={() => setScheduleBike(bike)}
-                          className="w-full py-2.5 px-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors flex items-center justify-center gap-1 cursor-pointer"
-                          title="Lihat ketersediaan jam"
-                        >
-                          <Clock className="w-3.5 h-3.5 text-slate-500" />
-                          <span>Cek Jam</span>
-                        </button>
-                      </div>
-                    ) : (
                       <div className="grid grid-cols-2 gap-2">
                         <button
                           onClick={() => setScheduleBike(bike)}
@@ -769,7 +748,6 @@ export const Catalog: React.FC = () => {
                           );
                         })()}
                       </div>
-                    )}
                   </div>
                 </div>
               </div>
@@ -818,7 +796,7 @@ export const Catalog: React.FC = () => {
               </span>
 
               {/* Upload Foto Langsung dari Device di Detail Modal */}
-              {isAdmin && (
+              {isStaffOrAdmin && (
                 <button
                   type="button"
                   onClick={() => handleTriggerUpload(detailBike.id)}
@@ -846,7 +824,7 @@ export const Catalog: React.FC = () => {
                   <span className="text-xs uppercase font-bold text-emerald-600">
                     {getCategoryLabel(detailBike.category)} • {detailBike.brand}
                   </span>
-                  {isAdmin && (
+                  {isStaffOrAdmin && (
                     <button
                       type="button"
                       onClick={() => handleOpenEditBike(detailBike)}
@@ -940,25 +918,16 @@ export const Catalog: React.FC = () => {
                   )}
                 </div>
 
-                {currentRole === 'karyawan' ? (
-                  <button
-                    onClick={() => setDetailBike(null)}
-                    className="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition-all cursor-pointer"
-                  >
-                    Tutup (Mode Lihat)
-                  </button>
-                ) : (
-                  <button
-                    onClick={() => {
-                      const b = detailBike;
-                      setDetailBike(null);
-                      setBookingPrefill({ bike: b });
-                    }}
-                    className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md transition-all flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <span>Sewa Sepeda Ini (Bisa Tambah Unit) ➔</span>
-                  </button>
-                )}
+                <button
+                  onClick={() => {
+                    const b = detailBike;
+                    setDetailBike(null);
+                    setBookingPrefill({ bike: b });
+                  }}
+                  className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md transition-all flex items-center gap-1.5 cursor-pointer"
+                >
+                  <span>Sewa Sepeda Ini (Bisa Tambah Unit) ➔</span>
+                </button>
               </div>
             </div>
           </div>

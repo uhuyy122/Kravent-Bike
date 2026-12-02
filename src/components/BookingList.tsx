@@ -50,6 +50,7 @@ export const BookingList: React.FC = () => {
   const [isAddingBike, setIsAddingBike] = useState(false);
 
   const isAdmin = currentRole === 'admin';
+  const isStaffOrAdmin = currentRole === 'admin' || currentRole === 'karyawan';
 
   const normalizePhone = (value?: string) => (value || '').replace(/\D/g, '');
 
@@ -361,7 +362,7 @@ export const BookingList: React.FC = () => {
     : [];
 
   const handleAddBikeToBooking = async () => {
-    if (!isAdmin || !selectedGroupDetail || !addBikeTemplate || !selectedBikeToAdd || isAddingBike) return;
+    if (!isStaffOrAdmin || !selectedGroupDetail || !addBikeTemplate || !selectedBikeToAdd || isAddingBike) return;
     const bike = bikes.find(item => item.id === selectedBikeToAdd);
     if (!bike || !availableBikesToAdd.some(item => item.id === bike.id)) {
       alert('Sepeda sudah tidak tersedia pada jadwal tersebut. Silakan pilih unit lain.');
@@ -456,7 +457,7 @@ export const BookingList: React.FC = () => {
             <span>Ekstrak Laporan (PDF & Excel)</span>
           </button>
 
-          {isAdmin ? (
+          {isStaffOrAdmin ? (
             bikes.length > 0 && (
               <button
                 onClick={() => setShowAddModal(true)}
@@ -580,7 +581,7 @@ export const BookingList: React.FC = () => {
                 Data booking tetap tersimpan. Gunakan pencarian, filter tanggal, atau Semua Data untuk melihat catatan lainnya.
               </p>
             </div>
-            {isAdmin && bikes.length > 0 && (
+            {isStaffOrAdmin && bikes.length > 0 && (
               <button
                 onClick={() => setShowAddModal(true)}
                 className="inline-flex items-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer"
@@ -792,7 +793,7 @@ export const BookingList: React.FC = () => {
 
                       <td className="py-3.5 text-right pr-4">
                         <div className="flex items-center justify-end gap-1.5">
-                          {isAdmin && groupStatus === 'pending' && (
+                          {isStaffOrAdmin && groupStatus === 'pending' && (
                             <button
                               onClick={() => handleAccBooking(primary)}
                               className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg text-[11px] transition-colors cursor-pointer shadow-xs flex items-center gap-1"
@@ -803,7 +804,7 @@ export const BookingList: React.FC = () => {
                             </button>
                           )}
 
-                          {isAdmin && groupStatus === 'booking' && (
+                          {isStaffOrAdmin && groupStatus === 'booking' && (
                             <button
                               onClick={() => handleStartGroupBooking(primary)}
                               className="px-2.5 py-1 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-lg text-[11px] transition-colors cursor-pointer shadow-2xs"
@@ -821,7 +822,7 @@ export const BookingList: React.FC = () => {
                             Detail
                           </button>
 
-                          {isAdmin && groupStatus === 'sedang di luar' && (
+                          {isStaffOrAdmin && groupStatus === 'sedang di luar' && (
                             <button
                               onClick={() => handleReturnGroupBooking(primary)}
                               className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg text-[11px] transition-colors cursor-pointer shadow-2xs"
@@ -839,7 +840,7 @@ export const BookingList: React.FC = () => {
                             <Printer className="w-4 h-4" />
                           </button>
 
-                          {isAdmin && (
+                          {isStaffOrAdmin && (
                             <button
                               onClick={() => void handleDeleteBooking(primary)}
                               className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
@@ -882,7 +883,7 @@ export const BookingList: React.FC = () => {
             </div>
 
             <div className="flex items-center justify-end mb-2">
-              {isAdmin && addBikeTemplate && (
+              {isStaffOrAdmin && addBikeTemplate && (
                 <button
                   type="button"
                   onClick={() => {
@@ -895,7 +896,7 @@ export const BookingList: React.FC = () => {
                   Tambah Sepeda
                 </button>
               )}
-              {selectedGroupDetail.length > 1 && isAdmin && selectedGroupDetail.some(item => item.status === 'sedang di luar' || item.status === 'aktif') && (
+              {selectedGroupDetail.length > 1 && isStaffOrAdmin && selectedGroupDetail.some(item => item.status === 'sedang di luar' || item.status === 'aktif') && (
                 <button
                   onClick={() => {
                     setReturningGroupBooking(
@@ -910,7 +911,7 @@ export const BookingList: React.FC = () => {
               )}
             </div>
 
-            {showAddBikeForm && isAdmin && addBikeTemplate && (
+            {showAddBikeForm && isStaffOrAdmin && addBikeTemplate && (
               <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
                 <h4 className="text-xs font-extrabold uppercase tracking-wide text-emerald-900">
                   Tambahkan Sepeda ke Booking Ini
@@ -999,7 +1000,7 @@ export const BookingList: React.FC = () => {
                   </div>
 
                   <div className="mt-3 flex flex-wrap gap-2">
-                    {item.status === 'pending' && isAdmin && (
+                    {item.status === 'pending' && isStaffOrAdmin && (
                       <>
                         <button
                           onClick={() => handleAccBooking(item)}
@@ -1022,7 +1023,7 @@ export const BookingList: React.FC = () => {
                       </>
                     )}
 
-                    {item.status === 'booking' && isAdmin && (
+                    {item.status === 'booking' && isStaffOrAdmin && (
                       <>
                         <button
                           onClick={() => handleStartSingleBooking(item)}
@@ -1045,7 +1046,7 @@ export const BookingList: React.FC = () => {
                       </>
                     )}
 
-                    {(item.status === 'sedang di luar' || item.status === 'aktif') && isAdmin && (
+                    {(item.status === 'sedang di luar' || item.status === 'aktif') && isStaffOrAdmin && (
                       <>
                         <button
                           onClick={() => setReturningBooking(item)}

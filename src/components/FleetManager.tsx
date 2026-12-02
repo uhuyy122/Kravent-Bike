@@ -120,7 +120,7 @@ export const FleetManager: React.FC = () => {
 
   const handleSaveBike = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!isAdmin || isSaving) return;
+    if (!isStaffOrAdmin || isSaving) return;
 
     if (!name.trim() || !licenseNumber.trim()) {
       alert('Mohon isi nama sepeda dan kode unit');
@@ -207,7 +207,7 @@ export const FleetManager: React.FC = () => {
           </p>
         </div>
 
-        {isAdmin ? (
+        {isStaffOrAdmin ? (
           <button
             onClick={handleOpenAdd}
             className="flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer"
@@ -217,7 +217,7 @@ export const FleetManager: React.FC = () => {
           </button>
         ) : (
           <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-600 text-xs font-semibold">
-            <span>Mode Staf: Khusus Melihat Status Armada & Jumlah Beroperasi</span>
+            <span>Mode Staff: Kelola status unit dan jumlah armada yang beroperasi</span>
           </div>
         )}
       </div>
@@ -320,7 +320,7 @@ export const FleetManager: React.FC = () => {
               <div className="p-4 pt-0 space-y-2 border-t border-slate-100 mt-2">
                 <div className="pt-3 flex items-center justify-between">
                   <span className="text-xs text-slate-500 font-medium">Status Unit:</span>
-                  {isAdmin ? (
+                  {isStaffOrAdmin ? (
                     <div className="flex items-center gap-1">
                       <button
                         onClick={() => void handleUpdateBikeStatus(b.id, 'tersedia')}
@@ -362,7 +362,7 @@ export const FleetManager: React.FC = () => {
                   )}
                 </div>
 
-                {isAdmin && (
+                {isStaffOrAdmin && (
                   <div className="flex items-center justify-end gap-2 pt-1">
                     <button
                       onClick={() => handleOpenEdit(b)}

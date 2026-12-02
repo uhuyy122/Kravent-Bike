@@ -160,7 +160,9 @@ const nullableColumns: Record<TableName, string[]> = {
 };
 
 const canManageTable = (role: SessionRole, table: TableName) =>
-  table === 'bookings' ? role === 'admin' || role === 'karyawan' : role === 'admin';
+  table === 'bookings' || table === 'bikes'
+    ? role === 'admin' || role === 'karyawan'
+    : role === 'admin';
 
 const getPublicBooking = (row: Record<string, unknown>) => fromRow({
   id: row.id,

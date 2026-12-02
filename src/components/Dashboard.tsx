@@ -818,7 +818,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigateTab }) => {
                       )}
                     </td>
                     <td className="py-3 text-right pr-2">
-                      {book.status === 'booking' && currentRole === 'admin' && (
+                      {(book.status === 'booking') && (currentRole === 'admin' || currentRole === 'karyawan') && (
                         <button
                           onClick={() => handleStartRental(book)}
                           className="px-2.5 py-1 bg-sky-600 hover:bg-sky-700 text-white rounded-lg font-semibold text-[11px] transition-colors cursor-pointer"
@@ -826,7 +826,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigateTab }) => {
                           Mulai
                         </button>
                       )}
-                      {(book.status === 'aktif' || book.status === 'sedang di luar') && currentRole === 'admin' && (
+                      {(book.status === 'aktif' || book.status === 'sedang di luar') && (currentRole === 'admin' || currentRole === 'karyawan') && (
                         <button
                           onClick={() => setReturningBooking(book)}
                           className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-semibold text-[11px] transition-colors cursor-pointer"
@@ -834,10 +834,10 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigateTab }) => {
                           Kembali
                         </button>
                       )}
-                      {(book.status === 'aktif' || book.status === 'sedang di luar') && currentRole !== 'admin' && (
+                      {(book.status === 'aktif' || book.status === 'sedang di luar') && currentRole === 'customer' && (
                         <span className="text-[11px] text-amber-600 font-semibold">Sedang Jalan</span>
                       )}
-                      {book.status === 'booking' && currentRole !== 'admin' && (
+                      {book.status === 'booking' && currentRole === 'customer' && (
                         <span className="text-[11px] text-blue-600 font-semibold">Menunggu Mulai</span>
                       )}
                       {book.status === 'selesai' && (

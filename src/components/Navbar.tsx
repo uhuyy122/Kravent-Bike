@@ -113,7 +113,11 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab }) => {
   useEffect(() => {
     const handleHash = () => {
       const hash = window.location.hash.toLowerCase();
-      if (hash === '#admin' || hash === '#karyawan' || hash === '#staff' || hash === '#transaksi') {
+      if (hash === '#owner') {
+        if (currentRole === 'customer') {
+          setPinModalTarget('admin');
+        }
+      } else if (hash === '#admin' || hash === '#karyawan' || hash === '#staff' || hash === '#transaksi') {
         if (currentRole === 'customer') {
           setPinModalTarget('karyawan');
         }
@@ -309,14 +313,14 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab }) => {
       ? [
           {
             id: 'bookings',
-            label: currentRole === 'admin' ? 'Kelola Booking' : 'Daftar Booking (Lihat Saja)',
+            label: currentRole === 'admin' ? 'Kelola Booking' : 'Kelola Booking',
             icon: CalendarCheck,
             badge: activeBookingsCount > 0 ? `${activeBookingsCount} aktif` : null,
             badgeColor: 'bg-blue-600',
           },
           {
             id: 'fleet',
-            label: currentRole === 'admin' ? 'Armada Sepeda' : 'Status Armada (Lihat Saja)',
+            label: 'Armada Sepeda',
             icon: Layers,
             badge: null,
           },
@@ -342,8 +346,8 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab }) => {
   const profileData = {
     avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
     name: currentRole === 'admin' ? 'Admin Kravent' : currentRole === 'karyawan' ? 'Staff Toko' : 'Pelanggan Tamu',
-    subtitle: currentRole === 'admin' ? 'Owner • Salatiga' : currentRole === 'karyawan' ? 'Mode Lihat Saja' : 'Pelanggan Tamu',
-    roleTag: currentRole === 'admin' ? 'Owner' : currentRole === 'karyawan' ? 'Lihat Saja' : 'Publik',
+    subtitle: currentRole === 'admin' ? 'Owner • Salatiga' : currentRole === 'karyawan' ? 'Staff Operasional' : 'Pelanggan Tamu',
+    roleTag: currentRole === 'admin' ? 'Owner' : currentRole === 'karyawan' ? 'Staff' : 'Publik',
   };
 
   return (
