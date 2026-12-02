@@ -64,7 +64,9 @@ export const AFTERNOON_OPERATING_START_HOURS = [
   '13:00', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00', '20:00', '21:00'
 ];
 
-export const OPERATING_START_MINUTES = ['00', '15', '30', '45'];
+export const OPERATING_START_MINUTES = Array.from({ length: 60 }, (_, minute) =>
+  String(minute).padStart(2, '0')
+);
 
 // Paket Sesi Sewa Sepeda 2 Jam Kravent Bike (Order 06:00 - 21:00 WIB, Tutup Maksimal 23:00 WIB)
 export const CINEMA_2HR_SLOTS: TimeSlot[] = [

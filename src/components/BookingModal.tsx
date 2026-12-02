@@ -1126,35 +1126,27 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                 </div>
                 <div className="flex items-center gap-2 pt-0.5">
                   <span className="text-[10px] font-bold text-slate-500 shrink-0">Pilih menit:</span>
-                  <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none">
+                  <select
+                    value={startTime.slice(3)}
+                    onChange={event => {
+                      const minuteTime = `${startTime.slice(0, 2)}:${event.target.value}`;
+                      if (minuteTime <= MAX_BOOKING_START_TIME && !isPastHourToday(startDate, minuteTime)) {
+                        setStartTime(minuteTime);
+                      }
+                    }}
+                    className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-bold font-mono text-slate-700 focus:outline-emerald-500"
+                    aria-label="Pilih menit jam mulai"
+                  >
                     {OPERATING_START_MINUTES.map(minute => {
-                      const hour = startTime.slice(0, 2);
-                      const minuteTime = `${hour}:${minute}`;
-                      const isPast = isPastHourToday(startDate, minuteTime);
-                      const isAfterMax = minuteTime > MAX_BOOKING_START_TIME;
-                      const isSelected = startTime === minuteTime;
-                      const isDisabled = isPast || isAfterMax;
-
+                      const minuteTime = `${startTime.slice(0, 2)}:${minute}`;
+                      const isUnavailable = minuteTime > MAX_BOOKING_START_TIME || isPastHourToday(startDate, minuteTime);
                       return (
-                        <button
-                          key={minute}
-                          type="button"
-                          disabled={isDisabled}
-                          onClick={() => setStartTime(minuteTime)}
-                          title={isDisabled ? `Waktu ${minuteTime} tidak tersedia` : `Pilih ${minuteTime} WIB`}
-                          className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold font-mono transition-all shrink-0 ${
-                            isDisabled
-                              ? 'bg-slate-100 text-slate-300 border-slate-200 cursor-not-allowed line-through'
-                              : isSelected
-                              ? 'bg-emerald-100 text-emerald-800 border-emerald-400'
-                              : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
-                          }`}
-                        >
-                          :{minute}
-                        </button>
+                        <option key={minute} value={minute} disabled={isUnavailable}>
+                          {minute}
+                        </option>
                       );
                     })}
-                  </div>
+                  </select>
                 </div>
                 {startDate === todayStr && (
                   <p className="text-[10px] text-slate-500 italic">

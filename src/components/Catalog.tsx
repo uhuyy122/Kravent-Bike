@@ -407,33 +407,27 @@ export const Catalog: React.FC = () => {
           </div>
           <div className="flex items-center gap-2">
             <span className="text-[11px] font-bold text-slate-500 shrink-0">Pilih menit:</span>
-            <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none">
+            <select
+              value={selectedCatalogStartTime.slice(3)}
+              onChange={event => {
+                const minuteTime = `${selectedCatalogStartTime.slice(0, 2)}:${event.target.value}`;
+                if (minuteTime <= MAX_BOOKING_START_TIME && !isPastHourToday(selectedCatalogDate, minuteTime)) {
+                  setSelectedCatalogStartTime(minuteTime);
+                }
+              }}
+              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-bold font-mono text-slate-700 focus:outline-emerald-500"
+              aria-label="Pilih menit jam mulai"
+            >
               {OPERATING_START_MINUTES.map(minute => {
-                const hour = selectedCatalogStartTime.slice(0, 2);
-                const minuteTime = `${hour}:${minute}`;
-                const isPast = isPastHourToday(selectedCatalogDate, minuteTime);
-                const isAfterMax = minuteTime > MAX_BOOKING_START_TIME;
-                const isSelected = selectedCatalogStartTime === minuteTime;
-                const isDisabled = isPast || isAfterMax;
+                const minuteTime = `${selectedCatalogStartTime.slice(0, 2)}:${minute}`;
+                const isUnavailable = minuteTime > MAX_BOOKING_START_TIME || isPastHourToday(selectedCatalogDate, minuteTime);
                 return (
-                  <button
-                    key={minute}
-                    type="button"
-                    disabled={isDisabled}
-                    onClick={() => setSelectedCatalogStartTime(minuteTime)}
-                    className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold font-mono transition-all shrink-0 ${
-                      isDisabled
-                        ? 'bg-slate-100 text-slate-300 border-slate-200 cursor-not-allowed line-through'
-                        : isSelected
-                        ? 'bg-emerald-100 text-emerald-800 border-emerald-400'
-                        : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
-                    }`}
-                  >
-                    :{minute}
-                  </button>
+                  <option key={minute} value={minute} disabled={isUnavailable}>
+                    {minute}
+                  </option>
                 );
               })}
-            </div>
+            </select>
           </div>
         </div>
 
