@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Bike,
   TrendingUp,
@@ -52,12 +52,18 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigateTab }) => {
     updateBookingStatus
   } = useApp();
 
-  const [chartMetric, setChartMetric] = useState<'revenue' | 'units'>('revenue');
+  const [chartMetric, setChartMetric] = useState<'revenue' | 'units'>(
+    currentRole === 'admin' ? 'revenue' : 'units'
+  );
   const [chartPeriod, setChartPeriod] = useState<'harian' | 'mingguan' | 'bulanan'>('harian');
   const [showReportModal, setShowReportModal] = useState(false);
   const [returningBooking, setReturningBooking] = useState<Booking | null>(null);
   const [selectedFleetDate, setSelectedFleetDate] = useState(() => getTodayDateStr());
   const [selectedFleetShift, setSelectedFleetShift] = useState<'all' | 'pagi' | 'sore'>('all');
+
+  useEffect(() => {
+    setChartMetric(currentRole === 'admin' ? 'revenue' : 'units');
+  }, [currentRole]);
 
   const fleetAvailability = React.useMemo(() => {
     const today = getTodayDateStr();
@@ -235,13 +241,15 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigateTab }) => {
             <span className="text-xs text-slate-400 block">Tanggal Hari Ini</span>
             <span className="text-sm font-semibold text-slate-800">{formatDateIndo(todayStr)}</span>
           </div>
-          <button
-            onClick={() => setShowReportModal(true)}
-            className="flex items-center gap-1.5 px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer"
-          >
-            <FileSpreadsheet className="w-4 h-4 text-emerald-300" />
-            <span>Ekstrak Laporan (PDF & Excel)</span>
-          </button>
+          {currentRole === 'admin' && (
+            <button
+              onClick={() => setShowReportModal(true)}
+              className="flex items-center gap-1.5 px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer"
+            >
+              <FileSpreadsheet className="w-4 h-4 text-emerald-300" />
+              <span>Ekstrak Laporan (PDF & Excel)</span>
+            </button>
+          )}
           <button
             onClick={() => onNavigateTab('bookings')}
             className="flex items-center gap-1.5 px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer"
@@ -313,7 +321,9 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigateTab }) => {
                 <ArrowUpRight className="w-3.5 h-3.5" />
                 {activeBookingsCount} Booking / di Luar
               </span>
-              <span className="text-slate-400">• Omzet {formatRupiah(todayRevenue)}</span>
+              {currentRole === 'admin' && (
+                <span className="text-slate-400">• Omzet {formatRupiah(todayRevenue)}</span>
+              )}
             </div>
           </div>
           <div className="absolute bottom-0 left-0 right-0 h-1 bg-amber-500"></div>
@@ -336,7 +346,9 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigateTab }) => {
             </div>
             <div className="flex items-center gap-1.5 mt-2 text-xs">
               <span className="text-sky-700 font-semibold">Senin - Minggu</span>
-              <span className="text-slate-400">• Omzet Selesai {formatRupiah(thisWeekRevenue)}</span>
+              {currentRole === 'admin' && (
+                <span className="text-slate-400">• Omzet Selesai {formatRupiah(thisWeekRevenue)}</span>
+              )}
             </div>
           </div>
           <div className="absolute bottom-0 left-0 right-0 h-1 bg-sky-500"></div>
@@ -366,6 +378,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigateTab }) => {
         </div>
 
         {/* Card 4: Omzet Harian (Hari Ini) - Khusus Harian */}
+        {currentRole === 'admin' && (
         <div className="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-xs relative overflow-hidden group hover:border-emerald-300 transition-all">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
@@ -381,20 +394,19 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigateTab }) => {
                 {formatRupiah(todayRevenue)}
               </span>
             </div>
-            {currentRole === 'admin' && (
-              <div className="flex items-center justify-between mt-2 text-xs">
-                <span className="text-emerald-700 font-semibold">Laba Bersih Est. Hari Ini:</span>
-                <span className="font-bold text-slate-800">
-                  {formatRupiah(dailyFinancial.netProfit)}
-                </span>
-              </div>
-            )}
+            <div className="flex items-center justify-between mt-2 text-xs">
+              <span className="text-emerald-700 font-semibold">Laba Bersih Est. Hari Ini:</span>
+              <span className="font-bold text-slate-800">
+                {formatRupiah(dailyFinancial.netProfit)}
+              </span>
+            </div>
             <span className="text-[10px] text-slate-400 block mt-1">
               Khusus transaksi selesai & kembali hari ini
             </span>
           </div>
           <div className="absolute bottom-0 left-0 right-0 h-1 bg-emerald-500"></div>
         </div>
+        )}
       </div>
 
       {/* SECONDARY ROW: Fleet Health Status & Profit Sharing Teaser */}
@@ -599,16 +611,18 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigateTab }) => {
           <div className="flex flex-wrap items-center gap-2">
             {/* Metric Switcher */}
             <div className="flex items-center bg-slate-100 p-1 rounded-xl text-xs font-semibold text-slate-600">
-              <button
-                onClick={() => setChartMetric('revenue')}
-                className={`px-3 py-1.5 rounded-lg transition-all ${
-                  chartMetric === 'revenue'
-                    ? 'bg-white text-emerald-700 shadow-xs font-bold'
-                    : 'hover:text-slate-900'
-                }`}
-              >
-                Omzet (Rp)
-              </button>
+              {currentRole === 'admin' && (
+                <button
+                  onClick={() => setChartMetric('revenue')}
+                  className={`px-3 py-1.5 rounded-lg transition-all ${
+                    chartMetric === 'revenue'
+                      ? 'bg-white text-emerald-700 shadow-xs font-bold'
+                      : 'hover:text-slate-900'
+                  }`}
+                >
+                  Omzet (Rp)
+                </button>
+              )}
               <button
                 onClick={() => setChartMetric('units')}
                 className={`px-3 py-1.5 rounded-lg transition-all ${

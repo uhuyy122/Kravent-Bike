@@ -34,7 +34,7 @@ export const PinAuthModal: React.FC<PinAuthModalProps> = ({
   const roleDesc =
     selectedRole === 'admin'
       ? 'Akses penuh Owner: Finansial bagi hasil, laba bersih, manajemen armada, dan transaksi.'
-      : 'Akses Staff: Kelola transaksi harian, ACC booking, mulai sewa, terima kembali, tukar & batal. PIN Staff: 0000.';
+      : 'Akses Staff: Kelola transaksi harian, ACC booking, mulai sewa, terima kembali, tukar & batal. Akses bagi hasil dan finansial khusus Owner.';
 
   const handleVerify = useCallback(async (inputPin: string) => {
     if (isVerifying || isSuccess) return;

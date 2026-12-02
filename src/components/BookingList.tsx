@@ -449,13 +449,15 @@ export const BookingList: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 self-start">
-          <button
-            onClick={() => setShowReportModal(true)}
-            className="flex items-center gap-2 px-3.5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer"
-          >
-            <FileSpreadsheet className="w-4 h-4 text-emerald-400" />
-            <span>Ekstrak Laporan (PDF & Excel)</span>
-          </button>
+          {currentRole === 'admin' && (
+            <button
+              onClick={() => setShowReportModal(true)}
+              className="flex items-center gap-2 px-3.5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer"
+            >
+              <FileSpreadsheet className="w-4 h-4 text-emerald-400" />
+              <span>Ekstrak Laporan (PDF & Excel)</span>
+            </button>
+          )}
 
           {isStaffOrAdmin ? (
             bikes.length > 0 && (
@@ -469,7 +471,7 @@ export const BookingList: React.FC = () => {
             )
           ) : (
             <div className="flex items-center gap-2 px-3 py-2 bg-slate-100 text-slate-600 rounded-xl text-xs font-semibold border border-slate-200">
-              <span>Mode Staf: Hanya Melihat Data (Input & Edit oleh Admin)</span>
+              <span>Akses staf diperlukan untuk input dan pengelolaan booking.</span>
             </div>
           )}
         </div>

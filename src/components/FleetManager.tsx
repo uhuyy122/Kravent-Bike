@@ -28,7 +28,6 @@ import { compressImageFile, CompressionResult } from '../utils/imageCompressor';
 export const FleetManager: React.FC = () => {
   const { bikes, addBike, updateBike, deleteBike, updateBikeStatus, currentRole } = useApp();
 
-  const isAdmin = currentRole === 'admin';
   const isStaffOrAdmin = currentRole === 'admin' || currentRole === 'karyawan';
 
   const [search, setSearch] = useState('');

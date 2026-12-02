@@ -49,7 +49,6 @@ export const Catalog: React.FC = () => {
   const { bikes, bookings, currentRole, updateBike } = useApp();
 
   const isCustomer = currentRole === 'customer';
-  const isAdmin = currentRole === 'admin';
   const isStaffOrAdmin = currentRole === 'admin' || currentRole === 'karyawan';
   const todayStr = getTodayDateStr();
 
@@ -276,19 +275,18 @@ export const Catalog: React.FC = () => {
                 <span>Mode Staff: Kelola booking, jadwal, dan ketersediaan unit dari katalog ini.</span>
               </span>
             </div>
+          )}
 
           {/* Action Buttons: Booking & Lihat Brosur Poster */}
           <div className="pt-2 flex flex-wrap items-center gap-3">
-            {currentRole !== 'karyawan' && (
-              <button
-                type="button"
-                onClick={() => setShowMultiBookingModal(true)}
-                className="flex items-center gap-2 px-5 py-3 bg-emerald-400 hover:bg-emerald-300 text-slate-950 rounded-2xl text-xs sm:text-sm font-black transition-all shadow-lg shadow-emerald-500/30 cursor-pointer"
-              >
-                <Bike className="w-4 h-4 stroke-[2.5]" />
-                <span>+ Sewa Sepeda (Bisa Banyak Sepeda Sekaligus)</span>
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => setShowMultiBookingModal(true)}
+              className="flex items-center gap-2 px-5 py-3 bg-emerald-400 hover:bg-emerald-300 text-slate-950 rounded-2xl text-xs sm:text-sm font-black transition-all shadow-lg shadow-emerald-500/30 cursor-pointer"
+            >
+              <Bike className="w-4 h-4 stroke-[2.5]" />
+              <span>+ Sewa Sepeda (Bisa Banyak Sepeda Sekaligus)</span>
+            </button>
 
             <button
               type="button"
