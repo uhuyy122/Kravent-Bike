@@ -990,9 +990,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const updateFinancialSettings = async (settings: Partial<FinancialSettings>) => {
     const previousSettings = financialSettings;
-    setFinancialSettings(prev => ({ ...prev, ...settings }));
+    const nextSettings: FinancialSettings = {
+      ...previousSettings,
+      ...settings,
+      partner1Name: settings.partner1Name?.trim() || previousSettings.partner1Name,
+      partner2Name: settings.partner2Name?.trim() || previousSettings.partner2Name,
+    };
+    setFinancialSettings(nextSettings);
     try {
-      await setDoc(doc(db, 'financial_settings', 'default'), cleanForFirestore(settings), { merge: true });
+      await setDoc(doc(db, 'financial_settings', 'default'), cleanForFirestore(nextSettings), { merge: true });
     } catch (err) {
       handleFirestoreError(err, OperationType.UPDATE, 'financial_settings/default');
       setFinancialSettings(previousSettings);

@@ -96,6 +96,20 @@ export const FinanceManager: React.FC = () => {
   const [opsPct, setOpsPct] = useState(financialSettings.operationalBudgetPercentage);
 
   const [isSavedNotice, setIsSavedNotice] = useState(false);
+  const [isSavingSettings, setIsSavingSettings] = useState(false);
+  const [isSettingsDirty, setIsSettingsDirty] = useState(false);
+
+  useEffect(() => {
+    if (isSettingsDirty) return;
+    setPartner1Pct(financialSettings.partner1Percentage);
+    setPartner1Name(financialSettings.partner1Name);
+    setPartner2Name(financialSettings.partner2Name);
+    setMaintPct(financialSettings.maintenanceBudgetPercentage);
+    setMaintenanceMode(financialSettings.maintenanceMode ?? 'percentage');
+    setMaintenanceBudgetNominal(financialSettings.maintenanceBudgetNominal ?? 0);
+    setContentBudgetNominal(financialSettings.contentBudgetAmount ?? 500000);
+    setOpsPct(financialSettings.operationalBudgetPercentage);
+  }, [financialSettings, isSettingsDirty]);
 
   // New Expense form state
   const [showAddExpense, setShowAddExpense] = useState(false);
@@ -201,11 +215,32 @@ export const FinanceManager: React.FC = () => {
   // Save changes (Berlaku untuk semua laporan bagi hasil)
   const handleSaveSettings = async () => {
     if (!isAdmin) return;
+    if (!partner1Name.trim() || !partner2Name.trim()) {
+      alert('Nama penerima bagi hasil tidak boleh kosong.');
+      return;
+    }
+    if (!Number.isFinite(partner1Pct) || partner1Pct < 10 || partner1Pct > 90) {
+      alert('Rasio pembagian laba tidak valid.');
+      return;
+    }
+    if (!Number.isFinite(maintPct) || maintPct < 0 || maintPct > 40) {
+      alert('Persentase maintenance tidak valid.');
+      return;
+    }
+    if (!Number.isFinite(contentBudgetNominal) || contentBudgetNominal < 0) {
+      alert('Nominal gaji konten dan ads tidak valid.');
+      return;
+    }
+    if (!Number.isFinite(opsPct) || opsPct < 0 || opsPct > 30) {
+      alert('Persentase operasional toko tidak valid.');
+      return;
+    }
+    setIsSavingSettings(true);
     try {
       await updateFinancialSettings({
-        partner1Name,
+        partner1Name: partner1Name.trim(),
         partner1Percentage: partner1Pct,
-        partner2Name,
+        partner2Name: partner2Name.trim(),
         partner2Percentage: 100 - partner1Pct,
         maintenanceBudgetPercentage: maintPct,
         maintenanceBudgetNominal: maintenanceBudgetNominal > 0 ? maintenanceBudgetNominal : 0,
@@ -214,10 +249,13 @@ export const FinanceManager: React.FC = () => {
         contentBudgetPercentage: gross > 0 ? Math.round((contentBudgetNominal / gross) * 100) : 0,
         operationalBudgetPercentage: opsPct,
       });
+      setIsSettingsDirty(false);
       setIsSavedNotice(true);
       setTimeout(() => setIsSavedNotice(false), 3000);
     } catch (error) {
       alert(`Gagal menyimpan pengaturan keuangan: ${error instanceof Error ? error.message : String(error)}`);
+    } finally {
+      setIsSavingSettings(false);
     }
   };
 
@@ -244,7 +282,10 @@ export const FinanceManager: React.FC = () => {
   };
 
   const handlePartner1Slider = (value: number) => {
-    if (isAdmin) setPartner1Pct(value);
+    if (isAdmin) {
+      setIsSettingsDirty(true);
+      setPartner1Pct(value);
+    }
   };
 
   const handleCreateExpense = async (e: React.FormEvent) => {
@@ -982,10 +1023,11 @@ export const FinanceManager: React.FC = () => {
             {isAdmin ? (
               <button
                 onClick={handleSaveSettings}
-                className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer flex items-center gap-1.5"
+                disabled={isSavingSettings}
+                className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 disabled:cursor-not-allowed text-white rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer flex items-center gap-1.5"
               >
                 <Check className="w-4 h-4" />
-                <span>Simpan Pengaturan</span>
+                <span>{isSavingSettings ? 'Menyimpan...' : 'Simpan Pengaturan'}</span>
               </button>
             ) : (
               <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-600 text-xs font-semibold">
@@ -1013,7 +1055,10 @@ export const FinanceManager: React.FC = () => {
                   <button
                     key={value}
                     type="button"
-                    onClick={() => setPartner1Pct(value)}
+                    onClick={() => {
+                      setIsSettingsDirty(true);
+                      setPartner1Pct(value);
+                    }}
                     className={`rounded-lg border px-2.5 py-1 text-xs font-bold transition-all ${
                       partner1Pct === value
                         ? 'border-amber-500 bg-amber-500 text-white'
@@ -1053,7 +1098,10 @@ export const FinanceManager: React.FC = () => {
                 type="text"
                 value={partner1Name}
                 disabled={!isAdmin}
-                onChange={event => setPartner1Name(event.target.value)}
+                onChange={event => {
+                  setIsSettingsDirty(true);
+                  setPartner1Name(event.target.value);
+                }}
                 className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-semibold disabled:bg-slate-100"
               />
             </label>
@@ -1063,7 +1111,10 @@ export const FinanceManager: React.FC = () => {
                 type="text"
                 value={partner2Name}
                 disabled={!isAdmin}
-                onChange={event => setPartner2Name(event.target.value)}
+                onChange={event => {
+                  setIsSettingsDirty(true);
+                  setPartner2Name(event.target.value);
+                }}
                 className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-semibold disabled:bg-slate-100"
               />
             </label>
@@ -1099,7 +1150,10 @@ export const FinanceManager: React.FC = () => {
                     key={mode}
                     type="button"
                     disabled={!isAdmin}
-                    onClick={() => setMaintenanceMode(mode)}
+                    onClick={() => {
+                      setIsSettingsDirty(true);
+                      setMaintenanceMode(mode);
+                    }}
                     className={`flex-1 px-2 py-1 rounded-lg text-[10px] font-bold border transition-all ${
                       maintenanceMode === mode
                         ? 'bg-amber-500 text-white border-amber-500'
@@ -1119,7 +1173,10 @@ export const FinanceManager: React.FC = () => {
                         key={p}
                         type="button"
                         disabled={!isAdmin}
-                        onClick={() => setMaintPct(p)}
+                        onClick={() => {
+                          setIsSettingsDirty(true);
+                          setMaintPct(p);
+                        }}
                         className={`px-2 py-0.5 rounded-md text-[10px] font-bold border transition-all ${
                           maintPct === p
                             ? 'bg-amber-500 text-white border-amber-500'
@@ -1138,7 +1195,10 @@ export const FinanceManager: React.FC = () => {
                     step="1"
                     value={maintPct}
                     disabled={!isAdmin}
-                    onChange={e => setMaintPct(parseInt(e.target.value, 10))}
+                    onChange={e => {
+                      setIsSettingsDirty(true);
+                      setMaintPct(parseInt(e.target.value, 10));
+                    }}
                     className={`w-full accent-amber-500 h-1.5 bg-slate-200 rounded-lg ${
                       isAdmin ? 'cursor-pointer' : 'cursor-not-allowed opacity-75'
                     }`}
@@ -1155,7 +1215,10 @@ export const FinanceManager: React.FC = () => {
                       step="50000"
                       value={maintenanceBudgetNominal}
                       disabled={!isAdmin}
-                      onChange={e => setMaintenanceBudgetNominal(Math.max(0, parseInt(e.target.value, 10) || 0))}
+                      onChange={e => {
+                        setIsSettingsDirty(true);
+                        setMaintenanceBudgetNominal(Math.max(0, parseInt(e.target.value, 10) || 0));
+                      }}
                       className={`w-full pl-7 pr-2 py-1.5 text-[11px] font-bold border border-slate-300 rounded-lg bg-white focus:outline-amber-500 font-mono ${
                         isAdmin ? 'cursor-text' : 'cursor-not-allowed opacity-75'
                       }`}
@@ -1190,7 +1253,10 @@ export const FinanceManager: React.FC = () => {
                     step="50000"
                     value={contentBudgetNominal}
                     disabled={!isAdmin}
-                    onChange={e => setContentBudgetNominal(Math.max(0, parseInt(e.target.value, 10) || 0))}
+                    onChange={e => {
+                      setIsSettingsDirty(true);
+                      setContentBudgetNominal(Math.max(0, parseInt(e.target.value, 10) || 0));
+                    }}
                     placeholder="Contoh: 500000"
                     className={`w-full pl-8 pr-2.5 py-1.5 text-xs sm:text-sm font-bold border border-slate-300 rounded-xl bg-white focus:outline-sky-500 font-mono ${
                       isAdmin ? 'cursor-text' : 'cursor-not-allowed opacity-75'
@@ -1218,7 +1284,10 @@ export const FinanceManager: React.FC = () => {
                 step="1"
                 value={opsPct}
                 disabled={!isAdmin}
-                onChange={e => setOpsPct(parseInt(e.target.value, 10))}
+                onChange={e => {
+                  setIsSettingsDirty(true);
+                  setOpsPct(parseInt(e.target.value, 10));
+                }}
                 className={`w-full accent-purple-500 h-1.5 bg-slate-200 rounded-lg ${
                   isAdmin ? 'cursor-pointer' : 'cursor-not-allowed opacity-75'
                 }`}
