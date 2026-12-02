@@ -261,10 +261,11 @@ export const BookingList: React.FC = () => {
         `Terima kasih sudah melakukan booking sepeda. Booking Kakak sudah kami ACC dan dikonfirmasi ya.`,
         ``,
         `Mohon diperhatikan beberapa ketentuannya ya, Kak:`,
-        `* Mohon datang tepat waktu sesuai jadwal booking. Jika mengalami keterlambatan, mohon segera konfirmasi melalui WhatsApp ini.`,
-        `* Mohon tidak melakukan cancel atau reschedule secara mendadak, kecuali apabila kondisi cuaca/hujan tidak memungkinkan untuk bermain.`,
+        `* Mohon datang tepat waktu sesuai jadwal booking. Jika mengalami keterlambatan, mohon segera konfirmasi melalui WhatsApp ini. Keterlambatan lebih dari 15 menit tanpa konfirmasi maka kravent bike berhak memberikan slot booking kakak kepada yang lain.`,
+        `* Mohon tidak melakukan cancel atau reschedule secara mendadak, kecuali apabila kondisi cuaca tidak memungkinkan untuk bermain.`,
         `* Pembayaran dilakukan di akhir setelah selesai bermain dan akan dihitung berdasarkan durasi pemakaian sepeda.`,
         `* Tersedia parkir untuk motor dan mobil di lokasi.`,
+        `📍Lokasi kravent bike: https://maps.app.goo.gl/L4Fmvc9c8tT3TaZW8?g_st=ac`,
         ``,
         `Terima kasih atas pengertiannya, Kak.`,
         `Sampai ketemu dan selamat bermain!`
