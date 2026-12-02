@@ -133,7 +133,7 @@ function MainApp() {
 
           {activeTab === 'fleet' && <FleetManager />}
 
-          {activeTab === 'finance' && <FinanceManager />}
+          {activeTab === 'finance' && currentRole === 'admin' && <FinanceManager />}
         </main>
 
         {/* Footer */}

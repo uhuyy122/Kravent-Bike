@@ -381,12 +381,14 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigateTab }) => {
                 {formatRupiah(todayRevenue)}
               </span>
             </div>
-            <div className="flex items-center justify-between mt-2 text-xs">
-              <span className="text-emerald-700 font-semibold">Laba Bersih Est. Hari Ini:</span>
-              <span className="font-bold text-slate-800">
-                {formatRupiah(dailyFinancial.netProfit)}
-              </span>
-            </div>
+            {currentRole === 'admin' && (
+              <div className="flex items-center justify-between mt-2 text-xs">
+                <span className="text-emerald-700 font-semibold">Laba Bersih Est. Hari Ini:</span>
+                <span className="font-bold text-slate-800">
+                  {formatRupiah(dailyFinancial.netProfit)}
+                </span>
+              </div>
+            )}
             <span className="text-[10px] text-slate-400 block mt-1">
               Khusus transaksi selesai & kembali hari ini
             </span>
@@ -471,6 +473,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigateTab }) => {
                 <span className="text-[11px] font-medium text-rose-600">Maintenance</span>
               </div>
             </div>
+            )}
           </div>
 
           <div className="mt-4 pt-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
@@ -482,6 +485,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigateTab }) => {
         </div>
 
         {/* Bagi Hasil & Alokasi Ringkasan Omzet Harian (Hari Ini) */}
+        {currentRole === 'admin' && (
         <div className="lg:col-span-2 bg-gradient-to-br from-slate-900 to-slate-800 text-white rounded-2xl p-5 shadow-sm relative overflow-hidden flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-3">
@@ -576,6 +580,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigateTab }) => {
 
           </div>
         </div>
+        )}
       </div>
 
       {/* GRAFIK PENJUALAN & TREN (SVG INTERAKTIF) */}

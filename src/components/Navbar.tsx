@@ -320,13 +320,15 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab }) => {
             icon: Layers,
             badge: null,
           },
-          {
-            id: 'finance',
-            label: currentRole === 'admin' ? 'Bagi Hasil & Finansial' : 'Hasil Keuangan (Lihat Saja)',
-            icon: PieChart,
-            badge: currentRole === 'admin' ? '60/40' : null,
-            badgeColor: 'bg-emerald-600',
-          },
+          ...(currentRole === 'admin'
+            ? [{
+                id: 'finance',
+                label: 'Bagi Hasil & Finansial',
+                icon: PieChart,
+                badge: '60/40',
+                badgeColor: 'bg-emerald-600',
+              }]
+            : []),
         ]
       : []),
   ];
