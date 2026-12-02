@@ -115,7 +115,7 @@ const getRoleAndPin = (body: unknown): { role: Exclude<SessionRole, 'customer'>;
   if (typeof body !== 'object' || body === null || Array.isArray(body)) return null;
   const value = body as Record<string, unknown>;
   if (
-    (value.role !== 'admin' && value.role !== 'karyawan') ||
+    (value.role !== 'admin' && value.role !== 'staf' && value.role !== 'karyawan') ||
     typeof value.pin !== 'string' ||
     !/^\d{4}$/.test(value.pin)
   ) {
@@ -154,7 +154,9 @@ export default async function handler(request: ApiRequest, response: ApiResponse
 
     const environmentKey = credentials.role === 'admin'
       ? 'ADMIN_ACCESS_PIN'
-      : 'STAFF_ACCESS_PIN';
+      : credentials.role === 'staf'
+        ? 'STAFF_ACCESS_PIN'
+        : 'KARYAWAN_ACCESS_PIN';
     const expectedPin = process.env[environmentKey];
     if (!expectedPin || !/^\d{4}$/.test(expectedPin)) {
       return response.status(503).json({

@@ -40,6 +40,7 @@ import {
 } from '../utils/scheduleUtils';
 import { OFFICIAL_ADDONS } from '../data/addons';
 import { ADMIN_WHATSAPP_NUMBER } from '../utils/whatsapp';
+import { canManageOperations } from '../utils/rolePermissions';
 import { getBookingAddonTotal } from '../utils/bookingUtils';
 
 interface BookingModalProps {
@@ -286,7 +287,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
         bookings,
         b,
         undefined,
-        currentRole === 'admin'
+        canManageOperations(currentRole)
       );
       map.set(b.id, {
         isAvailable: !conflict.hasConflict,
@@ -488,14 +489,14 @@ export const BookingModal: React.FC<BookingModalProps> = ({
           notes: notes.trim()
             ? `${notes.trim()} (Rombongan ${i + 1}/${selectedBikes.length} - ${generatedGroupCode})`
             : `Rombongan ${i + 1}/${selectedBikes.length} - ${generatedGroupCode}`,
-          handoverBy: currentRole === 'admin' ? 'Admin Pemilik' : 'Staff Toko Kasir',
+          handoverBy: currentRole === 'admin' ? 'Admin Pemilik' : currentRole === 'karyawan' ? 'Karyawan Shift' : 'Pelanggan',
           groupBookingCode: generatedGroupCode,
           groupItemIndex: i + 1,
           groupItemTotal: selectedBikes.length,
           addons: bikeAddons,
           addonTotalCost: getBikeAddonTotal(selectedBike.id),
           approvedAt: new Date().toISOString(),
-          approvedBy: currentRole === 'admin' ? 'Admin Pemilik' : 'Staff Toko Kasir',
+          approvedBy: currentRole === 'admin' ? 'Admin Pemilik' : currentRole === 'karyawan' ? 'Karyawan Shift' : 'Pelanggan',
         });
         createdList.push(newBooking);
       }
@@ -1344,7 +1345,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                         </div>
 
                         <h4 className="font-extrabold text-slate-900 truncate">{b.name}</h4>
-                        {currentRole === 'admin' && isAvailable && avail?.nextBooking && (
+                        {canManageOperations(currentRole) && isAvailable && avail?.nextBooking && (
                           <div className="mt-1 flex items-start gap-1.5 rounded-lg border border-orange-300 bg-orange-100 px-2 py-1.5 text-[10px] font-semibold leading-snug text-orange-950">
                             <Info className="mt-0.5 h-3 w-3 shrink-0 text-orange-700" />
                             <span>

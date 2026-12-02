@@ -24,11 +24,12 @@ import { useApp } from '../context/AppContext';
 import { Bike as BikeType, BikeCategory, BikeStatus } from '../types';
 import { formatRupiah, getCategoryLabel, getBikeStatusBadge } from '../utils/formatters';
 import { compressImageFile, CompressionResult } from '../utils/imageCompressor';
+import { canManageOperations } from '../utils/rolePermissions';
 
 export const FleetManager: React.FC = () => {
   const { bikes, addBike, updateBike, deleteBike, updateBikeStatus, currentRole } = useApp();
 
-  const isStaffOrAdmin = currentRole === 'admin' || currentRole === 'karyawan';
+  const isStaffOrAdmin = canManageOperations(currentRole);
 
   const [search, setSearch] = useState('');
   const [filterCategory, setFilterCategory] = useState<string>('all');
@@ -392,7 +393,7 @@ export const FleetManager: React.FC = () => {
       </div>
 
       {/* ADD/EDIT MODAL */}
-      {showModal && (
+      {showModal && isStaffOrAdmin && (
         <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-4 md:p-6 overscroll-contain animate-in fade-in duration-200">
           <div className="relative w-full max-w-2xl bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 flex flex-col max-h-[92vh] sm:max-h-[88vh] overflow-hidden my-auto animate-in zoom-in-95 duration-200">
             {/* STICKY HEADER */}

@@ -28,6 +28,7 @@ import {
 } from '../utils/scheduleUtils';
 import { getBookingTotalPrice } from '../utils/bookingUtils';
 import { calculateFinancialBreakdown } from '../utils/financeUtils';
+import { canManageOperations, canViewFinancials } from '../utils/rolePermissions';
 import { Booking } from '../types';
 
 interface DashboardProps {
@@ -51,9 +52,11 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigateTab }) => {
     bikes,
     updateBookingStatus
   } = useApp();
+  const canViewFinance = canViewFinancials(currentRole);
+  const canManageBookings = canManageOperations(currentRole);
 
   const [chartMetric, setChartMetric] = useState<'revenue' | 'units'>(
-    currentRole === 'admin' ? 'revenue' : 'units'
+    canViewFinance ? 'revenue' : 'units'
   );
   const [chartPeriod, setChartPeriod] = useState<'harian' | 'mingguan' | 'bulanan'>('harian');
   const [showReportModal, setShowReportModal] = useState(false);
@@ -62,7 +65,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigateTab }) => {
   const [selectedFleetShift, setSelectedFleetShift] = useState<'all' | 'pagi' | 'sore'>('all');
 
   useEffect(() => {
-    setChartMetric(currentRole === 'admin' ? 'revenue' : 'units');
+    setChartMetric(canViewFinancials(currentRole) ? 'revenue' : 'units');
   }, [currentRole]);
 
   const fleetAvailability = React.useMemo(() => {
@@ -241,7 +244,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigateTab }) => {
             <span className="text-xs text-slate-400 block">Tanggal Hari Ini</span>
             <span className="text-sm font-semibold text-slate-800">{formatDateIndo(todayStr)}</span>
           </div>
-          {currentRole === 'admin' && (
+          {canViewFinance && (
             <button
               onClick={() => setShowReportModal(true)}
               className="flex items-center gap-1.5 px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer"
@@ -250,12 +253,14 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigateTab }) => {
               <span>Ekstrak Laporan (PDF & Excel)</span>
             </button>
           )}
-          <button
-            onClick={() => onNavigateTab('bookings')}
-            className="flex items-center gap-1.5 px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer"
-          >
-            <span>+ Input Booking (Dari WA)</span>
-          </button>
+          {canManageBookings && (
+            <button
+              onClick={() => onNavigateTab('bookings')}
+              className="flex items-center gap-1.5 px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer"
+            >
+              <span>+ Input Booking (Dari WA)</span>
+            </button>
+          )}
           <button
             onClick={() => onNavigateTab('catalog')}
             className="flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-all shadow-sm shadow-emerald-600/30 cursor-pointer"
@@ -321,7 +326,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigateTab }) => {
                 <ArrowUpRight className="w-3.5 h-3.5" />
                 {activeBookingsCount} Booking / di Luar
               </span>
-              {currentRole === 'admin' && (
+              {canViewFinance && (
                 <span className="text-slate-400">• Omzet {formatRupiah(todayRevenue)}</span>
               )}
             </div>
@@ -346,7 +351,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigateTab }) => {
             </div>
             <div className="flex items-center gap-1.5 mt-2 text-xs">
               <span className="text-sky-700 font-semibold">Senin - Minggu</span>
-              {currentRole === 'admin' && (
+              {canViewFinance && (
                 <span className="text-slate-400">• Omzet Selesai {formatRupiah(thisWeekRevenue)}</span>
               )}
             </div>
@@ -378,7 +383,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigateTab }) => {
         </div>
 
         {/* Card 4: Omzet Harian (Hari Ini) - Khusus Harian */}
-        {currentRole === 'admin' && (
+        {canViewFinance && (
         <div className="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-xs relative overflow-hidden group hover:border-emerald-300 transition-all">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
@@ -485,7 +490,6 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigateTab }) => {
                 <span className="text-[11px] font-medium text-rose-600">Maintenance</span>
               </div>
             </div>
-            )}
           </div>
 
           <div className="mt-4 pt-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
@@ -497,7 +501,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigateTab }) => {
         </div>
 
         {/* Bagi Hasil & Alokasi Ringkasan Omzet Harian (Hari Ini) */}
-        {currentRole === 'admin' && (
+        {canViewFinance && (
         <div className="lg:col-span-2 bg-gradient-to-br from-slate-900 to-slate-800 text-white rounded-2xl p-5 shadow-sm relative overflow-hidden flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-3">
@@ -611,7 +615,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigateTab }) => {
           <div className="flex flex-wrap items-center gap-2">
             {/* Metric Switcher */}
             <div className="flex items-center bg-slate-100 p-1 rounded-xl text-xs font-semibold text-slate-600">
-              {currentRole === 'admin' && (
+              {canViewFinance && (
                 <button
                   onClick={() => setChartMetric('revenue')}
                   className={`px-3 py-1.5 rounded-lg transition-all ${
@@ -832,7 +836,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigateTab }) => {
                       )}
                     </td>
                     <td className="py-3 text-right pr-2">
-                      {(book.status === 'booking') && (currentRole === 'admin' || currentRole === 'karyawan') && (
+                      {(book.status === 'booking') && canManageBookings && (
                         <button
                           onClick={() => handleStartRental(book)}
                           className="px-2.5 py-1 bg-sky-600 hover:bg-sky-700 text-white rounded-lg font-semibold text-[11px] transition-colors cursor-pointer"
@@ -840,7 +844,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigateTab }) => {
                           Mulai
                         </button>
                       )}
-                      {(book.status === 'aktif' || book.status === 'sedang di luar') && (currentRole === 'admin' || currentRole === 'karyawan') && (
+                      {(book.status === 'aktif' || book.status === 'sedang di luar') && canManageBookings && (
                         <button
                           onClick={() => setReturningBooking(book)}
                           className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-semibold text-[11px] transition-colors cursor-pointer"

@@ -41,6 +41,7 @@ import {
   OPERATING_START_MINUTES
 } from '../utils/scheduleUtils';
 import { compressImageFile } from '../utils/imageCompressor';
+import { canManageOperations } from '../utils/rolePermissions';
 import { BookingModal } from './BookingModal';
 import { CinemaScheduleModal } from './CinemaScheduleModal';
   import { ADMIN_WHATSAPP_NUMBER } from '../utils/whatsapp';
@@ -49,7 +50,8 @@ export const Catalog: React.FC = () => {
   const { bikes, bookings, currentRole, updateBike } = useApp();
 
   const isCustomer = currentRole === 'customer';
-  const isStaffOrAdmin = currentRole === 'admin' || currentRole === 'karyawan';
+  const isStaffOrAdmin = canManageOperations(currentRole);
+  const canBook = isCustomer || isStaffOrAdmin;
   const todayStr = getTodayDateStr();
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -224,20 +226,20 @@ export const Catalog: React.FC = () => {
             <span>Katalog Resmi Kravent Bike</span>
           </div>
           <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight leading-tight">
-            {currentRole === 'karyawan'
-              ? 'Katalog Armada Sepeda Kravent Bike'
-              : 'Sewa Sepeda Kravent Bike, Bisa Langsung 2, 3, atau Lebih!'}
+            {isCustomer ? 'Sewa Sepeda Kravent Bike, Bisa Langsung 2, 3, atau Lebih!' : 'Katalog Armada Sepeda Kravent Bike'}
           </h1>
           <p className="text-sm text-slate-300 leading-relaxed">
-            {currentRole === 'karyawan'
-              ? 'Mode Staff: Kelola booking, armada, jadwal, transaksi, dan ketersediaan sepeda. Akses bagi hasil & finansial tetap khusus Owner.'
+            {currentRole === 'staf'
+              ? 'Mode Staf: katalog dan jadwal dapat dilihat saja. Tidak dapat mengubah data atau membuat transaksi.'
+              : isStaffOrAdmin
+              ? 'Mode operasional: kelola booking, armada, jadwal, transaksi, dan ketersediaan sepeda. Akses finansial hanya untuk Admin dan Staf.'
               : isCustomer
               ? 'Proses sewa cepat & transparan: Isi nama dulu, pilih sepeda yang diinginkan (bisa lebih dari 2 unit), atur waktu sewa, dan bayar di akhir saat sepeda dikembalikan!'
-              : 'Pencatatan rental rombongan / multi-unit. Input nama pemesan, pilih banyak sepeda sekaligus, dan simpan ke sistem.'}
+              : ''}
           </p>
 
           {/* 4 Step Instruction Pills (Hanya untuk Pelanggan / Admin) */}
-          {currentRole !== 'karyawan' ? (
+          {currentRole !== 'staf' ? (
             <div className="pt-2">
               <div className="bg-white/10 backdrop-blur-md p-3 rounded-2xl border border-white/15 flex flex-wrap items-center gap-2 sm:gap-3 text-xs">
                 <span className="flex items-center gap-1.5 font-bold text-white">
@@ -279,14 +281,16 @@ export const Catalog: React.FC = () => {
 
           {/* Action Buttons: Booking & Lihat Brosur Poster */}
           <div className="pt-2 flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setShowMultiBookingModal(true)}
-              className="flex items-center gap-2 px-5 py-3 bg-emerald-400 hover:bg-emerald-300 text-slate-950 rounded-2xl text-xs sm:text-sm font-black transition-all shadow-lg shadow-emerald-500/30 cursor-pointer"
-            >
-              <Bike className="w-4 h-4 stroke-[2.5]" />
-              <span>+ Sewa Sepeda (Bisa Banyak Sepeda Sekaligus)</span>
-            </button>
+            {canBook && (
+              <button
+                type="button"
+                onClick={() => setShowMultiBookingModal(true)}
+                className="flex items-center gap-2 px-5 py-3 bg-emerald-400 hover:bg-emerald-300 text-slate-950 rounded-2xl text-xs sm:text-sm font-black transition-all shadow-lg shadow-emerald-500/30 cursor-pointer"
+              >
+                <Bike className="w-4 h-4 stroke-[2.5]" />
+                <span>+ Sewa Sepeda (Bisa Banyak Sepeda Sekaligus)</span>
+              </button>
+            )}
 
             <button
               type="button"
@@ -722,7 +726,7 @@ export const Catalog: React.FC = () => {
                         </button>
 
                         {/* UTAMA: SEWA SEPEDA (ALUR 3 LANGKAH MULTI-UNIT) */}
-                        {(() => {
+                        {canBook && (() => {
                           const conflict = scheduleConflict;
                           const isDisabled = bike.status === 'maintenance' || conflict.hasConflict;
 
@@ -916,16 +920,18 @@ export const Catalog: React.FC = () => {
                   )}
                 </div>
 
-                <button
-                  onClick={() => {
-                    const b = detailBike;
-                    setDetailBike(null);
-                    setBookingPrefill({ bike: b });
-                  }}
-                  className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md transition-all flex items-center gap-1.5 cursor-pointer"
-                >
-                  <span>Sewa Sepeda Ini (Bisa Tambah Unit) ➔</span>
-                </button>
+                {canBook && (
+                  <button
+                    onClick={() => {
+                      const b = detailBike;
+                      setDetailBike(null);
+                      setBookingPrefill({ bike: b });
+                    }}
+                    className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md transition-all flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <span>Sewa Sepeda Ini (Bisa Tambah Unit) ➔</span>
+                  </button>
+                )}
               </div>
             </div>
           </div>
@@ -942,7 +948,7 @@ export const Catalog: React.FC = () => {
       />
 
       {/* BOOKING MODAL (PREFILLED FROM CINEMA SCHEDULE) */}
-      {bookingPrefill && (
+      {bookingPrefill && canBook && (
         <BookingModal
           key={`${bookingPrefill.bike.id}-${bookingPrefill.date || ''}-${bookingPrefill.startTime || ''}`}
           bike={bookingPrefill.bike}
@@ -958,14 +964,14 @@ export const Catalog: React.FC = () => {
       )}
 
       {/* MULTI-BIKE DIRECT BOOKING MODAL */}
-      {showMultiBookingModal && (
+      {showMultiBookingModal && canBook && (
         <BookingModal
           onClose={() => setShowMultiBookingModal(false)}
         />
       )}
 
       {/* ADMIN & STAF: QUICK EDIT INFORMASI SEPEDA */}
-      {editingBikeInCatalog && (
+      {editingBikeInCatalog && isStaffOrAdmin && (
         <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
           <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 animate-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">

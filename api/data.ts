@@ -207,12 +207,13 @@ const hasScheduleConflict = async (
     ? "start_time < '13:00'"
     : "start_time >= '13:00'";
   const excludeClause = excludeBookingId ? 'AND id <> ?' : '';
-  const roleClause = role === 'admin'
+  const canOverrideSchedule = role === 'admin' || role === 'karyawan';
+  const roleClause = canOverrideSchedule
     ? "AND (status IN ('aktif', 'sedang di luar') OR start_time <= ?)"
     : '';
   const parameters: SqlParameter[] = [bikeId, startDate];
   if (excludeBookingId) parameters.push(excludeBookingId);
-  if (role === 'admin') parameters.push(startTime);
+  if (canOverrideSchedule) parameters.push(startTime);
   const [rows] = await connection.execute<RowDataPacket[]>(
     `SELECT id
      FROM bookings
@@ -320,8 +321,8 @@ export default async function handler(request: ApiRequest, response: ApiResponse
       if (request.method !== 'POST') {
         return response.status(405).json({ error: 'Metode request tidak didukung.' });
       }
-      if (role !== 'admin') {
-        return response.status(403).json({ error: 'Sesi admin tidak aktif. Masuk kembali menggunakan PIN admin.' });
+      if (role !== 'admin' && role !== 'karyawan') {
+        return response.status(403).json({ error: 'Sesi operasional tidak aktif. Masuk kembali menggunakan PIN.' });
       }
 
       const body = getBody(request.body);
@@ -423,7 +424,7 @@ export default async function handler(request: ApiRequest, response: ApiResponse
         for (const row of changedRows) {
           await connection.execute(
             `UPDATE bookings SET status = ?, ${assignments} WHERE id = ? AND status = ?`,
-            [targetStatus, ...Object.values(values).map(toSqlParameter), row.id, expectedStatus]
+            [targetStatus, ...Object.values(values).map(toSqlParameter), toSqlParameter(row.id), expectedStatus]
           );
         }
         await connection.commit();
@@ -440,8 +441,8 @@ export default async function handler(request: ApiRequest, response: ApiResponse
     const idParam = url.searchParams.get('id');
 
     if (request.method === 'GET') {
-      if (role !== 'admin' && (table === 'expenses' || table === 'financial_settings')) {
-        return response.status(403).json({ error: 'Akses data keuangan hanya tersedia untuk admin.' });
+      if (role !== 'admin' && role !== 'staf' && (table === 'expenses' || table === 'financial_settings')) {
+        return response.status(403).json({ error: 'Akses data keuangan hanya tersedia untuk admin dan staf.' });
       }
       if (idParam) {
         const select = role === 'customer' && table === 'bookings'
@@ -465,7 +466,7 @@ export default async function handler(request: ApiRequest, response: ApiResponse
     }
 
     if (request.method === 'POST') {
-      if (!canManageTable(role, table) && table !== 'bookings') {
+      if (!(table === 'bookings' && role === 'customer') && !canManageTable(role, table)) {
         return response.status(403).json({
           error: role === 'customer'
             ? 'Sesi staf tidak aktif. Masuk kembali menggunakan PIN admin.'

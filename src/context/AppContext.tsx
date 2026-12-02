@@ -20,6 +20,7 @@ import {
   checkBikeBookingConflict,
   getMondaySundayWeekRange
 } from '../utils/scheduleUtils';
+import { canManageOperations, canViewFinancials } from '../utils/rolePermissions';
 import {
   db,
   handleFirestoreError,
@@ -153,7 +154,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (roleParam === 'customer' || modeParam === 'customer' || modeParam === 'sewa') return 'customer';
       }
       const saved = sessionStorage.getItem(STORAGE_KEYS.ROLE);
-      if (saved === 'admin' || saved === 'karyawan' || saved === 'customer') {
+      if (saved === 'admin' || saved === 'staf' || saved === 'karyawan' || saved === 'customer') {
         return saved;
       }
     } catch {
@@ -216,6 +217,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Simpan role per tab agar perubahan sesi tidak memengaruhi tab lain.
   useEffect(() => {
     sessionStorage.setItem(STORAGE_KEYS.ROLE, currentRole);
+  }, [currentRole]);
+
+  useEffect(() => {
+    if (!canViewFinancials(currentRole)) {
+      setExpenses([]);
+      setFinancialSettings(INITIAL_FINANCIAL_SETTINGS);
+    }
   }, [currentRole]);
 
   useEffect(() => {
@@ -320,7 +328,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     );
 
     // 3. Sync Expenses
-    const unsubExpenses = currentRole === 'admin'
+    const unsubExpenses = canViewFinancials(currentRole)
       ? onSnapshot<Expense>(
           collection(db, 'expenses'),
           snapshot => {
@@ -345,7 +353,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       : () => {};
 
     // 4. Sync Financial Settings
-    const unsubSettings = currentRole === 'admin'
+    const unsubSettings = canViewFinancials(currentRole)
       ? onSnapshot<FinancialSettings>(
           doc(db, 'financial_settings', 'default'),
           docSnap => {
@@ -353,9 +361,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             if (docSnap.exists()) {
               setFinancialSettings(docSnap.data());
             } else {
-              setDoc(doc(db, 'financial_settings', 'default'), cleanForFirestore(INITIAL_FINANCIAL_SETTINGS)).catch(err =>
-                handleFirestoreError(err, OperationType.WRITE, 'financial_settings/default')
-              );
+              if (currentRole === 'admin') {
+                setDoc(doc(db, 'financial_settings', 'default'), cleanForFirestore(INITIAL_FINANCIAL_SETTINGS)).catch(err =>
+                  handleFirestoreError(err, OperationType.WRITE, 'financial_settings/default')
+                );
+              }
               setFinancialSettings(INITIAL_FINANCIAL_SETTINGS);
             }
             setLastCloudSyncTime(new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }));
@@ -404,7 +414,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setBookings([]);
       }
 
-      if (currentRole === 'admin') {
+      if (canViewFinancials(currentRole)) {
         // 3. Ambil Expenses
         const expSnap = await getDocs<Expense>(collection(db, 'expenses'));
         if (!expSnap.empty) {
@@ -523,7 +533,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       bookings,
       targetBike,
       undefined,
-      currentRole === 'admin'
+      canManageOperations(currentRole)
     );
 
     if (conflict.hasConflict) {

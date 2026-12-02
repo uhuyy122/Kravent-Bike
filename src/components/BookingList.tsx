@@ -28,6 +28,7 @@ import { PrintReportModal } from './PrintReportModal';
 import { ReturnBookingModal } from './ReturnBookingModal';
 import { EditBookingModal } from './EditBookingModal';
 import { checkBikeBookingConflict, getCurrentTimeStr, getSessionForTime, getTodayDateStr } from '../utils/scheduleUtils';
+import { canManageOperations, canViewFinancials } from '../utils/rolePermissions';
 import { getBookingAddonTotal, getBookingTotalPrice } from '../utils/bookingUtils';
 
 export const BookingList: React.FC = () => {
@@ -50,7 +51,8 @@ export const BookingList: React.FC = () => {
   const [isAddingBike, setIsAddingBike] = useState(false);
 
   const isAdmin = currentRole === 'admin';
-  const isStaffOrAdmin = currentRole === 'admin' || currentRole === 'karyawan';
+  const isStaffOrAdmin = canManageOperations(currentRole);
+  const canViewFinance = canViewFinancials(currentRole);
 
   const normalizePhone = (value?: string) => (value || '').replace(/\D/g, '');
 
@@ -449,7 +451,7 @@ export const BookingList: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 self-start">
-          {currentRole === 'admin' && (
+          {canViewFinance && (
             <button
               onClick={() => setShowReportModal(true)}
               className="flex items-center gap-2 px-3.5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer"
@@ -1245,7 +1247,7 @@ export const BookingList: React.FC = () => {
       )}
 
       {/* MODAL EDIT BOOKING & SERAH TERIMA */}
-      {editingBooking && (
+      {editingBooking && isStaffOrAdmin && (
         <EditBookingModal
           booking={editingBooking}
           onClose={() => setEditingBooking(null)}
@@ -1253,7 +1255,7 @@ export const BookingList: React.FC = () => {
       )}
 
       {/* MODAL SERAH TERIMA PENGEMBALIAN & PERHITUNGAN DENDA */}
-      {(returningBooking || returningGroupBooking) && (
+      {(returningBooking || returningGroupBooking) && isStaffOrAdmin && (
         <ReturnBookingModal
           booking={returningBooking ?? returningGroupBooking?.[0]}
           bookings={returningGroupBooking ?? undefined}
@@ -1269,7 +1271,7 @@ export const BookingList: React.FC = () => {
       )}
 
       {/* MANUAL INPUT BOOKING MODAL (MULTI-BIKE WIZARD) */}
-      {showAddModal && (
+      {showAddModal && isStaffOrAdmin && (
         <BookingModal
           onClose={() => setShowAddModal(false)}
         />

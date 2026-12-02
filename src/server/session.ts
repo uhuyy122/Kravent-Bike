@@ -10,7 +10,7 @@ interface SessionRow extends RowDataPacket {
   role_expires_at_ms: number | string | null;
 }
 
-export type SessionRole = 'customer' | 'karyawan' | 'admin';
+export type SessionRole = 'customer' | 'staf' | 'karyawan' | 'admin';
 const staffRoleLifetimeMs = 12 * 60 * 60_000;
 
 interface SessionRequest {
@@ -46,7 +46,7 @@ export const getSession = async (
   );
   const session = rows[0];
   if (!session) return null;
-  let role: SessionRole = session.role === 'admin' || session.role === 'karyawan'
+  let role: SessionRole = session.role === 'admin' || session.role === 'staf' || session.role === 'karyawan'
     ? session.role
     : 'customer';
   if (
@@ -58,7 +58,7 @@ export const getSession = async (
       `UPDATE app_sessions
        SET role = 'customer', role_expires_at_ms = NULL
        WHERE uid = ?
-         AND role IN ('admin', 'karyawan')
+         AND role IN ('admin', 'staf', 'karyawan')
          AND (role_expires_at_ms IS NULL OR role_expires_at_ms <= ?)`,
       [session.uid, Date.now()]
     );

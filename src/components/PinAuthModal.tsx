@@ -3,6 +3,7 @@ import {
   Lock,
   ShieldCheck,
   UserCheck,
+  Eye,
   X,
   CheckCircle2,
   AlertCircle,
@@ -11,10 +12,11 @@ import {
   ArrowLeft
 } from 'lucide-react';
 import kraventLogo from '../assets/kravent-logo.svg';
+import { StaffRole } from '../session';
 
 interface PinAuthModalProps {
-  targetRole: 'admin' | 'karyawan';
-  onSuccess: (grantedRole: 'admin' | 'karyawan', pin: string) => Promise<void> | void;
+  targetRole: StaffRole;
+  onSuccess: (grantedRole: StaffRole, pin: string) => Promise<void> | void;
   onClose: () => void;
 }
 
@@ -23,18 +25,23 @@ export const PinAuthModal: React.FC<PinAuthModalProps> = ({
   onSuccess,
   onClose,
 }) => {
-  const [selectedRole, setSelectedRole] = useState<'admin' | 'karyawan'>(initialTargetRole);
+  const [selectedRole, setSelectedRole] = useState<StaffRole>(initialTargetRole);
   const [pin, setPin] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [isSuccess, setIsSuccess] = useState(false);
   const [isVerifying, setIsVerifying] = useState(false);
-  const [successRole, setSuccessRole] = useState<'admin' | 'karyawan'>(initialTargetRole);
+  const [successRole, setSuccessRole] = useState<StaffRole>(initialTargetRole);
 
-  const roleTitle = selectedRole === 'admin' ? 'Owner (Pemilik Usaha)' : 'Staff (Operasional Toko)';
-  const roleDesc =
-    selectedRole === 'admin'
-      ? 'Akses penuh Owner: Finansial bagi hasil, laba bersih, manajemen armada, dan transaksi.'
-      : 'Akses Staff: Kelola transaksi harian, ACC booking, mulai sewa, terima kembali, tukar & batal. Akses bagi hasil dan finansial khusus Owner.';
+  const roleTitle = selectedRole === 'admin'
+    ? 'Admin'
+    : selectedRole === 'staf'
+      ? 'Staf'
+      : 'Karyawan';
+  const roleDesc = selectedRole === 'admin'
+    ? 'Akses penuh untuk mengelola seluruh fitur, termasuk bagi hasil dan finansial.'
+    : selectedRole === 'staf'
+      ? 'Dapat melihat seluruh fitur dan data, termasuk finansial, tanpa mengubah apa pun.'
+      : 'Dapat mengelola booking, armada, dan transaksi. Fitur bagi hasil dan finansial tidak tersedia.';
 
   const handleVerify = useCallback(async (inputPin: string) => {
     if (isVerifying || isSuccess) return;
@@ -118,12 +125,29 @@ export const PinAuthModal: React.FC<PinAuthModalProps> = ({
                 Salatiga
               </span>
             </span>
-            <p className="text-[10px] text-slate-400 hidden sm:block">Akses Staf & Admin</p>
+            <p className="text-[10px] text-slate-400 hidden sm:block">Pilih jenis akses</p>
           </div>
         </div>
 
         {/* Role Toggle Pill Bar */}
-        <div className="flex items-center bg-slate-800/90 p-0.5 sm:p-1 rounded-xl border border-slate-700 shrink-0">
+        <div className="flex items-center bg-slate-800/90 p-0.5 rounded-xl border border-slate-700 shrink-0">
+          <button
+            type="button"
+            disabled={isVerifying || isSuccess}
+            onClick={() => {
+              setSelectedRole('staf');
+              setPin('');
+              setErrorMsg('');
+            }}
+            className={`flex items-center gap-0 sm:gap-1 px-1 sm:px-2 py-1 sm:py-1.5 rounded-lg text-[9px] sm:text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+              selectedRole === 'staf'
+                ? 'bg-sky-500 text-white shadow-xs'
+                : 'text-slate-400 hover:text-white hover:bg-slate-700/50'
+            }`}
+          >
+            <Eye className="hidden sm:block w-3.5 h-3.5" />
+            <span>Staf</span>
+          </button>
           <button
             type="button"
             disabled={isVerifying || isSuccess}
@@ -132,14 +156,14 @@ export const PinAuthModal: React.FC<PinAuthModalProps> = ({
               setPin('');
               setErrorMsg('');
             }}
-            className={`flex items-center gap-1 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+            className={`flex items-center gap-0 sm:gap-1 px-1 sm:px-2 py-1 sm:py-1.5 rounded-lg text-[9px] sm:text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
               selectedRole === 'karyawan'
-                ? 'bg-sky-500 text-white shadow-xs'
+                ? 'bg-blue-600 text-white shadow-xs'
                 : 'text-slate-400 hover:text-white hover:bg-slate-700/50'
             }`}
           >
-            <UserCheck className="w-3.5 h-3.5" />
-            <span>Staff</span>
+            <UserCheck className="hidden sm:block w-3.5 h-3.5" />
+            <span>Karyawan</span>
           </button>
           <button
             type="button"
@@ -149,14 +173,14 @@ export const PinAuthModal: React.FC<PinAuthModalProps> = ({
               setPin('');
               setErrorMsg('');
             }}
-            className={`flex items-center gap-1 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+            className={`flex items-center gap-0 sm:gap-1 px-1 sm:px-2 py-1 sm:py-1.5 rounded-lg text-[9px] sm:text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
               selectedRole === 'admin'
                 ? 'bg-amber-500 text-slate-950 shadow-xs'
                 : 'text-slate-400 hover:text-white hover:bg-slate-700/50'
             }`}
           >
-            <ShieldCheck className="w-3.5 h-3.5" />
-            <span>Owner</span>
+            <ShieldCheck className="hidden sm:block w-3.5 h-3.5" />
+            <span>Admin</span>
           </button>
         </div>
 
@@ -179,11 +203,15 @@ export const PinAuthModal: React.FC<PinAuthModalProps> = ({
             className={`w-12 h-12 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center font-bold shadow-lg transition-all ${
               selectedRole === 'admin'
                 ? 'bg-amber-400 text-slate-950 shadow-amber-500/20 ring-4 ring-amber-400/20'
-                : 'bg-sky-400 text-slate-950 shadow-sky-500/20 ring-4 ring-sky-400/20'
+                : selectedRole === 'staf'
+                  ? 'bg-sky-400 text-slate-950 shadow-sky-500/20 ring-4 ring-sky-400/20'
+                  : 'bg-blue-500 text-white shadow-blue-500/20 ring-4 ring-blue-400/20'
             }`}
           >
             {selectedRole === 'admin' ? (
               <ShieldCheck className="w-6 h-6 sm:w-7 sm:h-7" />
+            ) : selectedRole === 'staf' ? (
+              <Eye className="w-6 h-6 sm:w-7 sm:h-7" />
             ) : (
               <UserCheck className="w-6 h-6 sm:w-7 sm:h-7" />
             )}
@@ -219,11 +247,15 @@ export const PinAuthModal: React.FC<PinAuthModalProps> = ({
                     : filled
                     ? selectedRole === 'admin'
                       ? 'border-amber-400 bg-amber-400/20 text-amber-300 shadow-md shadow-amber-500/20'
-                      : 'border-sky-400 bg-sky-400/20 text-sky-300 shadow-md shadow-sky-500/20'
+                      : selectedRole === 'staf'
+                        ? 'border-sky-400 bg-sky-400/20 text-sky-300 shadow-md shadow-sky-500/20'
+                        : 'border-blue-400 bg-blue-400/20 text-blue-300 shadow-md shadow-blue-500/20'
                     : isActive
                     ? selectedRole === 'admin'
                       ? 'border-amber-400/80 bg-slate-900 ring-4 ring-amber-400/20 text-amber-400'
-                      : 'border-sky-400/80 bg-slate-900 ring-4 ring-sky-400/20 text-sky-400'
+                      : selectedRole === 'staf'
+                        ? 'border-sky-400/80 bg-slate-900 ring-4 ring-sky-400/20 text-sky-400'
+                        : 'border-blue-400/80 bg-slate-900 ring-4 ring-blue-400/20 text-blue-400'
                     : 'border-slate-800 bg-slate-900/60 text-slate-600'
                 }`}
               >
@@ -247,7 +279,7 @@ export const PinAuthModal: React.FC<PinAuthModalProps> = ({
           <div className="p-2 rounded-xl bg-emerald-950/80 border border-emerald-700 text-emerald-200 flex items-center justify-center gap-1.5 text-xs font-bold animate-pulse">
             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
             <span>
-              PIN Benar! Membuka akses {successRole === 'admin' ? 'Admin' : 'Karyawan'}...
+              PIN Benar! Membuka akses {successRole === 'admin' ? 'Admin' : successRole === 'staf' ? 'Staf' : 'Karyawan'}...
             </span>
           </div>
         ) : isVerifying ? (
@@ -306,7 +338,7 @@ export const PinAuthModal: React.FC<PinAuthModalProps> = ({
         <div className="flex items-center gap-2">
           <Lock className="w-3.5 h-3.5 text-slate-500" />
           <span className="text-slate-400 text-[11px] sm:text-xs">
-            Akses Terbatas: Khusus staf operasional & pengelola resmi Kravent Bike
+            Akses Terbatas: khusus pengguna berwenang Kravent Bike
           </span>
         </div>
         <button

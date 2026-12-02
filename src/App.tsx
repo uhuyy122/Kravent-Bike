@@ -14,13 +14,14 @@ import { FinanceManager } from './components/FinanceManager';
 import { Bike, Shield, User, HeartHandshake } from 'lucide-react';
 import kraventLogo from './assets/kravent-logo.svg';
 import { ADMIN_WHATSAPP_DISPLAY, ADMIN_WHATSAPP_NUMBER } from './utils/whatsapp';
+import { canViewFinancials } from './utils/rolePermissions';
 
 function MainApp() {
   const { currentRole, setCurrentRole } = useApp();
   const [activeTab, setActiveTab] = useState<string>(() => {
     if (typeof window !== 'undefined') {
       const hash = window.location.hash.toLowerCase();
-      if (hash === '#admin' || hash === '#transaksi') return 'bookings';
+      if (hash === '#admin' || hash === '#staff' || hash === '#karyawan' || hash === '#owner' || hash === '#transaksi') return 'bookings';
       if (hash === '#sewa' || hash === '#katalog' || hash === '#customer') return 'catalog';
     }
     return currentRole === 'customer' ? 'catalog' : 'bookings';
@@ -36,7 +37,7 @@ function MainApp() {
       if (hash === '#sewa' || hash === '#katalog' || hash === '#customer' || mode === 'customer' || mode === 'sewa') {
         setCurrentRole('customer');
         setActiveTab('catalog');
-      } else if (hash === '#admin' || hash === '#staff' || hash === '#transaksi' || mode === 'admin') {
+      } else if (hash === '#admin' || hash === '#staff' || hash === '#karyawan' || hash === '#owner' || hash === '#transaksi' || mode === 'admin') {
         setActiveTab('bookings');
       }
     };
@@ -56,7 +57,9 @@ function MainApp() {
   };
 
   const customerLink = `${getBaseOrigin()}#sewa`;
-  const adminLink = `${getBaseOrigin()}#admin`;
+  const adminLink = `${getBaseOrigin()}#owner`;
+  const staffLink = `${getBaseOrigin()}#staff`;
+  const employeeLink = `${getBaseOrigin()}#karyawan`;
 
   const handleCopyLink = (name: string, url: string) => {
     navigator.clipboard.writeText(url);
@@ -78,7 +81,7 @@ function MainApp() {
               <div className="flex items-center gap-2">
                 <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
                 <span className="font-extrabold text-xs text-slate-100">
-                  Panel Admin &amp; Staf Toko:
+                  Panel Internal Kravent:
                 </span>
                 <span className="hidden lg:inline text-slate-400 text-[11px]">
                   (Salin Link Sewa Customer untuk dikirim ke chat WhatsApp pelanggan)
@@ -100,17 +103,41 @@ function MainApp() {
                   </span>
                 </button>
 
-                {/* Tombol Salin Link 2: Admin & Staf */}
+                {/* Link akses terpisah untuk setiap peran internal */}
                 <button
                   type="button"
                   onClick={() => handleCopyLink('admin', adminLink)}
-                  title="Salin Link Admin & Staf (akses dilindungi PIN server)"
+                  title="Salin Link Admin (akses dilindungi PIN server)"
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 font-extrabold text-[11px] border border-amber-400/30 transition-all cursor-pointer shadow-xs"
                 >
-                  <span>🔐 Salin Link Admin/Staf:</span>
-                  <span className="font-mono text-amber-200">#admin</span>
+                  <span>🔐 Admin:</span>
+                  <span className="font-mono text-amber-200">#owner</span>
                   <span className="px-1.5 py-0.2 rounded bg-black/30 text-amber-300 text-[10px]">
                     {copiedLink === 'admin' ? '✓ Tersalin!' : 'Salin'}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleCopyLink('staff', staffLink)}
+                  title="Salin Link Staf (lihat saja, termasuk finansial)"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-sky-300 font-extrabold text-[11px] border border-sky-400/30 transition-all cursor-pointer shadow-xs"
+                >
+                  <span>Staf:</span>
+                  <span className="font-mono text-sky-200">#staff</span>
+                  <span className="px-1.5 py-0.2 rounded bg-black/30 text-sky-300 text-[10px]">
+                    {copiedLink === 'staff' ? '✓ Tersalin!' : 'Salin'}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleCopyLink('employee', employeeLink)}
+                  title="Salin Link Karyawan (akses operasional tanpa finansial)"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-blue-300 font-extrabold text-[11px] border border-blue-400/30 transition-all cursor-pointer shadow-xs"
+                >
+                  <span>Karyawan:</span>
+                  <span className="font-mono text-blue-200">#karyawan</span>
+                  <span className="px-1.5 py-0.2 rounded bg-black/30 text-blue-300 text-[10px]">
+                    {copiedLink === 'employee' ? '✓ Tersalin!' : 'Salin'}
                   </span>
                 </button>
               </div>
@@ -120,7 +147,7 @@ function MainApp() {
 
         <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 lg:py-8 pb-20 md:pb-8">
           {/* TAB ROUTING */}
-          {activeTab === 'dashboard' && (
+          {activeTab === 'dashboard' && currentRole !== 'customer' && (
             <Dashboard
               onNavigateTab={tab => setActiveTab(tab)}
               onOpenBooking={() => setActiveTab('catalog')}
@@ -131,9 +158,9 @@ function MainApp() {
 
           {activeTab === 'bookings' && currentRole !== 'customer' && <BookingList />}
 
-          {activeTab === 'fleet' && <FleetManager />}
+          {activeTab === 'fleet' && currentRole !== 'customer' && <FleetManager />}
 
-          {activeTab === 'finance' && currentRole === 'admin' && <FinanceManager />}
+          {activeTab === 'finance' && canViewFinancials(currentRole) && <FinanceManager />}
         </main>
 
         {/* Footer */}

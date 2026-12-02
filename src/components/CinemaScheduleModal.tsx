@@ -53,6 +53,7 @@ export const CinemaScheduleModal: React.FC<CinemaScheduleModalProps> = ({
 }) => {
   const { bookings, currentRole, addBooking } = useApp();
   const isCustomer = currentRole === 'customer';
+  const isReadOnlyStaff = currentRole === 'staf';
 
   const todayStr = getTodayDateStr();
 
@@ -218,6 +219,10 @@ export const CinemaScheduleModal: React.FC<CinemaScheduleModalProps> = ({
                   {!isCustomer ? (
                     <span className="text-xs font-extrabold text-emerald-700">
                       {formatRupiah(bike.pricePerHour)}/jam
+                    </span>
+                  ) : isReadOnlyStaff ? (
+                    <span className="px-4 py-2.5 rounded-xl border border-slate-700 bg-slate-800 text-xs font-semibold text-slate-300">
+                      Mode lihat saja
                     </span>
                   ) : (
                     <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded">

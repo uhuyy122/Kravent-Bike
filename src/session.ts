@@ -1,4 +1,4 @@
-export type AppSessionRole = 'customer' | 'karyawan' | 'admin';
+export type AppSessionRole = 'customer' | 'staf' | 'karyawan' | 'admin';
 export type StaffRole = Exclude<AppSessionRole, 'customer'>;
 
 const sessionStorageKey = 'kravent-tidb-session';
@@ -14,7 +14,7 @@ let legacySessionMigrated = false;
 let sessionMigratedFromSharedStorage = false;
 
 const isSessionRole = (role: unknown): role is AppSessionRole =>
-  role === 'customer' || role === 'karyawan' || role === 'admin';
+  role === 'customer' || role === 'staf' || role === 'karyawan' || role === 'admin';
 
 const getStoredSession = (): StoredSession | null => {
   let stored = sessionStorage.getItem(sessionStorageKey);

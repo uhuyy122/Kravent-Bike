@@ -26,10 +26,13 @@ import {
   RefreshCw,
   Cloud,
   Aperture,
-  User
+  User,
+  Eye
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { UserRole } from '../types';
+import { StaffRole } from '../session';
+import { canViewFinancials } from '../utils/rolePermissions';
 import kraventLogo from '../assets/kravent-logo.svg';
 import { PinAuthModal } from './PinAuthModal';
 import { ADMIN_WHATSAPP_NUMBER } from '../utils/whatsapp';
@@ -52,7 +55,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab }) => {
     isCloudSyncing,
     lastCloudSyncTime,
   } = useApp();
-  const [pinModalTarget, setPinModalTarget] = useState<'admin' | 'karyawan' | null>(null);
+  const [pinModalTarget, setPinModalTarget] = useState<StaffRole | null>(null);
   const [showShareModal, setShowShareModal] = useState(false);
   const [shareTab, setShareTab] = useState<'qr' | 'links'>('qr');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -99,7 +102,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab }) => {
       return;
     }
 
-    if (role === 'admin' || role === 'karyawan') {
+    if (role === 'admin' || role === 'staf' || role === 'karyawan') {
       setPinModalTarget(role);
       setShowRoleSwitcherPopup(false);
     }
@@ -109,18 +112,19 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab }) => {
     if (currentRole !== 'customer') setPinModalTarget(null);
   }, [currentRole]);
 
-  // Dengarkan hash URL: #sewa (Pelanggan) dan #admin (Admin & Staf)
+  // Dengarkan hash URL untuk membuka mode akses yang sesuai.
   useEffect(() => {
     const handleHash = () => {
       const hash = window.location.hash.toLowerCase();
-      if (hash === '#owner') {
-        if (currentRole === 'customer') {
-          setPinModalTarget('admin');
-        }
-      } else if (hash === '#admin' || hash === '#karyawan' || hash === '#staff' || hash === '#transaksi') {
-        if (currentRole === 'customer') {
-          setPinModalTarget('karyawan');
-        }
+      const targetRole: StaffRole | null = hash === '#owner'
+        ? 'admin'
+        : hash === '#staff'
+          ? 'staf'
+          : hash === '#admin' || hash === '#karyawan' || hash === '#transaksi'
+            ? 'karyawan'
+            : null;
+      if (targetRole && currentRole !== targetRole) {
+        setPinModalTarget(targetRole);
       } else if (hash === '#sewa' || hash === '#katalog' || hash === '#customer') {
         applyRoleChange('customer');
       }
@@ -149,11 +153,9 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab }) => {
     return '';
   };
 
-  // 2 Link Utama Sesuai Revisi:
-  // Link 1 untuk Customer (Sewa Sepeda)
-  // Link 2 untuk Admin & Staff (Kelola Transaksi)
+  // Link customer and internal staff access.
   const customerRentalUrl = `${getBaseUrl()}#sewa`;
-  const adminStaffUrl = `${getBaseUrl()}#admin`;
+  const adminStaffUrl = `${getBaseUrl()}#owner`;
   const qrStandImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=360x360&data=${encodeURIComponent(customerRentalUrl)}&color=0f172a&bgcolor=ffffff&qzone=2&format=png`;
 
   const handleCopy = (key: string, url: string) => {
@@ -289,15 +291,20 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab }) => {
     printWindow.document.close();
   };
 
-  const isStaffMode = currentRole === 'admin' || currentRole === 'karyawan';
+  const isStaffMode = currentRole !== 'customer';
+  const canViewFinance = canViewFinancials(currentRole);
 
   // Item Navigasi Utama
   const navItems = [
-    ...(currentRole === 'admin' || currentRole === 'karyawan'
+    ...(isStaffMode
       ? [
           {
             id: 'dashboard',
-            label: currentRole === 'admin' ? 'Dashboard & Grafik' : 'Dashboard Harian',
+            label: currentRole === 'admin'
+              ? 'Dashboard & Grafik'
+              : currentRole === 'staf'
+                ? 'Dashboard & Laporan'
+                : 'Dashboard Operasional',
             icon: LayoutDashboard,
             badge: null,
           },
@@ -309,7 +316,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab }) => {
       icon: Bike,
       badge: null,
     },
-    ...(currentRole === 'admin' || currentRole === 'karyawan'
+    ...(isStaffMode
       ? [
           {
             id: 'bookings',
@@ -324,7 +331,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab }) => {
             icon: Layers,
             badge: null,
           },
-          ...(currentRole === 'admin'
+          ...(canViewFinance
             ? [{
                 id: 'finance',
                 label: 'Bagi Hasil & Finansial',
@@ -345,9 +352,9 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab }) => {
   // Avatar & Profile Data
   const profileData = {
     avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
-    name: currentRole === 'admin' ? 'Admin Kravent' : currentRole === 'karyawan' ? 'Staff Toko' : 'Pelanggan Tamu',
-    subtitle: currentRole === 'admin' ? 'Owner • Salatiga' : currentRole === 'karyawan' ? 'Staff Operasional' : 'Pelanggan Tamu',
-    roleTag: currentRole === 'admin' ? 'Owner' : currentRole === 'karyawan' ? 'Staff' : 'Publik',
+    name: currentRole === 'admin' ? 'Admin Kravent' : currentRole === 'staf' ? 'Staf Kravent' : currentRole === 'karyawan' ? 'Karyawan Toko' : 'Pelanggan Tamu',
+    subtitle: currentRole === 'admin' ? 'Owner • Salatiga' : currentRole === 'staf' ? 'Akses lihat saja' : currentRole === 'karyawan' ? 'Staff Operasional' : 'Pelanggan Tamu',
+    roleTag: currentRole === 'admin' ? 'Admin' : currentRole === 'staf' ? 'Staf' : currentRole === 'karyawan' ? 'Karyawan' : 'Publik',
   };
 
   return (
@@ -362,11 +369,11 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab }) => {
             <div className="flex items-center gap-1.5 truncate">
               <span
                 className={`flex h-2 w-2 rounded-full animate-pulse shrink-0 ${
-                  currentRole === 'admin' ? 'bg-amber-400' : 'bg-[#2f80ed]'
+                  currentRole === 'admin' ? 'bg-amber-400' : currentRole === 'staf' ? 'bg-sky-400' : 'bg-[#2f80ed]'
                 }`}
               />
               <span className="font-semibold truncate">
-                {currentRole === 'admin' ? 'Admin Owner' : 'Staff Kasir'} • {bikesOutToday} Unit Keluar
+                {currentRole === 'admin' ? 'Admin Owner' : currentRole === 'staf' ? 'Staf (Lihat Saja)' : 'Karyawan'} • {bikesOutToday} Unit Keluar
               </span>
             </div>
             <div className="flex items-center gap-1 shrink-0">
@@ -503,27 +510,43 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab }) => {
                       className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full capitalize ${
                         currentRole === 'admin'
                           ? 'bg-amber-400 text-slate-950'
-                          : 'bg-sky-400 text-slate-950'
+                          : currentRole === 'staf'
+                            ? 'bg-sky-400 text-slate-950'
+                            : 'bg-blue-500 text-white'
                       }`}
                     >
-                      {currentRole === 'admin' ? 'Admin Owner' : 'Staff Toko'}
+                      {currentRole === 'admin' ? 'Admin Owner' : currentRole === 'staf' ? 'Staf • Lihat Saja' : 'Karyawan'}
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-1.5 pt-2 border-t border-white/10">
+                  <div className="grid grid-cols-3 gap-1.5 pt-2 border-t border-white/10">
+                    <button
+                      onClick={() => {
+                        handleRoleButtonClick('staf');
+                        setIsMobileDrawerOpen(false);
+                      }}
+                      className={`py-1.5 px-1 rounded-xl text-[10px] font-bold flex items-center justify-center gap-1 cursor-pointer transition-all ${
+                        currentRole === 'staf'
+                          ? 'bg-sky-500 text-white'
+                          : 'bg-white/5 text-zinc-300 hover:bg-white/10'
+                      }`}
+                    >
+                      <Eye className="w-3 h-3" />
+                      <span>Staf</span>
+                    </button>
                     <button
                       onClick={() => {
                         handleRoleButtonClick('karyawan');
                         setIsMobileDrawerOpen(false);
                       }}
-                      className={`py-1.5 px-2 rounded-xl text-[10px] font-bold flex items-center justify-center gap-1 cursor-pointer transition-all ${
+                      className={`py-1.5 px-1 rounded-xl text-[10px] font-bold flex items-center justify-center gap-1 cursor-pointer transition-all ${
                         currentRole === 'karyawan'
-                          ? 'bg-[#2f80ed] text-white'
+                          ? 'bg-blue-600 text-white'
                           : 'bg-white/5 text-zinc-300 hover:bg-white/10'
                       }`}
                     >
                       <UserCheck className="w-3 h-3" />
-                      <span>Staff Kasir</span>
+                      <span>Karyawan</span>
                     </button>
 
                     <button
@@ -531,14 +554,14 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab }) => {
                         handleRoleButtonClick('admin');
                         setIsMobileDrawerOpen(false);
                       }}
-                      className={`py-1.5 px-2 rounded-xl text-[10px] font-bold flex items-center justify-center gap-1 cursor-pointer transition-all ${
+                      className={`py-1.5 px-1 rounded-xl text-[10px] font-bold flex items-center justify-center gap-1 cursor-pointer transition-all ${
                         currentRole === 'admin'
                           ? 'bg-amber-500 text-slate-950'
                           : 'bg-white/5 text-zinc-300 hover:bg-white/10'
                       }`}
                     >
                       <ShieldCheck className="w-3 h-3" />
-                      <span>Admin Owner</span>
+                      <span>Admin</span>
                     </button>
                   </div>
                 </div>
@@ -734,7 +757,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab }) => {
               className="flex flex-col items-center justify-center py-1 px-3 text-zinc-400 hover:text-white cursor-pointer"
             >
               <Lock className="w-4 h-4 mb-0.5" />
-              <span className="text-[10px]">Akses Staf</span>
+              <span className="text-[10px]">Akses Internal</span>
             </button>
           </>
         )}
@@ -1024,9 +1047,11 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab }) => {
                       className={`absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full border-2 border-[#18191c] ${
                         currentRole === 'admin'
                           ? 'bg-amber-400'
-                          : currentRole === 'karyawan'
-                          ? 'bg-[#2f80ed]'
-                          : 'bg-emerald-400'
+                          : currentRole === 'staf'
+                            ? 'bg-sky-400'
+                            : currentRole === 'karyawan'
+                              ? 'bg-[#2f80ed]'
+                              : 'bg-emerald-400'
                       }`}
                     />
                   </div>
@@ -1072,14 +1097,26 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab }) => {
                   </button>
 
                   <button
-                    onClick={() => handleRoleButtonClick('karyawan')}
+                    onClick={() => handleRoleButtonClick('staf')}
                     className={`w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium cursor-pointer transition-colors ${
-                      currentRole === 'karyawan'
-                        ? 'bg-[#2f80ed] text-white font-bold'
+                      currentRole === 'staf'
+                        ? 'bg-sky-500 text-white font-bold'
                         : 'text-zinc-300 hover:bg-white/10'
                     }`}
                   >
-                    <span>Mode Staff Kasir</span>
+                    <span>Mode Staf (Lihat Saja)</span>
+                    {currentRole === 'staf' && <Check className="w-3.5 h-3.5" />}
+                  </button>
+
+                  <button
+                    onClick={() => handleRoleButtonClick('karyawan')}
+                    className={`w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium cursor-pointer transition-colors ${
+                      currentRole === 'karyawan'
+                        ? 'bg-blue-600 text-white font-bold'
+                        : 'text-zinc-300 hover:bg-white/10'
+                    }`}
+                  >
+                    <span>Mode Karyawan (Operasional)</span>
                     {currentRole === 'karyawan' && <Check className="w-3.5 h-3.5" />}
                   </button>
 
@@ -1091,7 +1128,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab }) => {
                         : 'text-zinc-300 hover:bg-white/10'
                     }`}
                   >
-                    <span>Mode Admin Owner</span>
+                    <span>Mode Admin</span>
                     {currentRole === 'admin' && <Check className="w-3.5 h-3.5" />}
                   </button>
                 </div>
@@ -1264,7 +1301,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab }) => {
                     </div>
                   </div>
 
-                  {/* Link 2: Admin & Staff (Kelola Transaksi) */}
+                  {/* Link 2: Internal roles (PIN protected) */}
                   <div className="p-4 rounded-2xl border-2 border-slate-800 bg-slate-900 text-white space-y-2">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
@@ -1273,10 +1310,10 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab }) => {
                         </span>
                         <div>
                           <span className="font-extrabold text-xs sm:text-sm text-white block">
-                            Link Admin &amp; Staff (Kelola Transaksi)
+                            Link Internal (Admin, Staf, Karyawan)
                           </span>
                           <span className="text-[10px] text-amber-300 font-bold">
-                            Fungsi: ACC Rombongan, Mulai, Terima Kembali, Tukar &amp; Batal
+                            Pilih peran pada layar PIN; akses dibatasi sesuai peran
                           </span>
                         </div>
                       </div>
@@ -1289,7 +1326,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab }) => {
                       </button>
                     </div>
                     <p className="text-[11px] text-slate-400">
-                      Khusus internal toko. Akses Owner dan Staff diverifikasi oleh server.
+                      Admin memiliki akses penuh; Staf hanya melihat; Karyawan mengelola operasional. Semua PIN diverifikasi server.
                     </p>
                     <div className="p-2 rounded-xl bg-slate-800 border border-slate-700 text-xs font-mono text-emerald-300 truncate select-all">
                       {adminStaffUrl}

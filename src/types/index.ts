@@ -1,4 +1,4 @@
-export type UserRole = 'admin' | 'karyawan' | 'customer';
+export type UserRole = 'admin' | 'staf' | 'karyawan' | 'customer';
 
 export type BikeCategory = 'commuter' | 'mtb';
 
