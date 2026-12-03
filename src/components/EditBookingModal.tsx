@@ -104,13 +104,21 @@ export const EditBookingModal: React.FC<EditBookingModalProps> = ({
 
   const realTimeNow = getRealTimeNow();
 
+  const sharedBooking = groupBookings.length > 1
+    ? groupBookings.reduce(
+        (earliest, item) =>
+          new Date(item.createdAt).getTime() < new Date(earliest.createdAt).getTime() ? item : earliest,
+        groupBookings[0]
+      )
+    : booking;
+
   // State Form Edit
   const [bikeId, setBikeId] = useState(booking.bikeId);
-  const [startDate, setStartDate] = useState(booking.startDate);
+  const [startDate, setStartDate] = useState(sharedBooking.startDate);
   // Pastikan jam mulai baru berada di rentang operasional 06:00 s/d 21:00.
   const [startTime, setStartTime] = useState(() => {
-    if (booking.startTime < '06:00') return '06:00';
-    return booking.startTime > MAX_BOOKING_START_TIME ? MAX_BOOKING_START_TIME : booking.startTime;
+    if (sharedBooking.startTime < '06:00') return '06:00';
+    return sharedBooking.startTime > MAX_BOOKING_START_TIME ? MAX_BOOKING_START_TIME : sharedBooking.startTime;
   });
   const [status, setStatus] = useState<BookingStatus>(
     booking.status === 'aktif' ? 'sedang di luar' : booking.status
@@ -246,18 +254,25 @@ export const EditBookingModal: React.FC<EditBookingModalProps> = ({
     ? baseRentalCost + updatedAddonTotal
     : 0;
 
-  // Validasi bentrok jam / double transaksi untuk sepeda & jam baru (mengecualikan booking saat ini!)
+  // Jadwal yang diubah pada grup harus tersedia untuk seluruh unit.
   const conflictCheck = useMemo(() => {
-    return checkBikeBookingConflict(
-      bikeId,
-      startDate,
-      startTime,
-      startTime,
-      bookings,
-      selectedBike,
-      booking.id // Kecualikan booking ini dari pemeriksaan bentrok
-    );
-  }, [bikeId, startDate, startTime, bookings, selectedBike, booking.id]);
+    const bookingsToCheck = isAdmin && groupBookings.length > 1 ? groupBookings : [booking];
+    const conflicts = bookingsToCheck.map(item => {
+      const targetBikeId = item.id === booking.id ? bikeId : item.bikeId;
+      const targetBike = bikes.find(bike => bike.id === targetBikeId);
+      return checkBikeBookingConflict(
+        targetBikeId,
+        startDate,
+        startTime,
+        startTime,
+        bookings,
+        targetBike,
+        item.id
+      );
+    });
+
+    return conflicts.find(conflict => conflict.hasConflict) || { hasConflict: false };
+  }, [isAdmin, groupBookings, booking, bikeId, startDate, startTime, bookings, bikes]);
 
   const [errorMessage, setErrorMessage] = useState('');
   const [isSaving, setIsSaving] = useState(false);
@@ -304,7 +319,7 @@ export const EditBookingModal: React.FC<EditBookingModalProps> = ({
 
     setIsSaving(true);
     try {
-      await updateBooking(booking.id, {
+      const bookingFields: Partial<Booking> = {
         bikeId,
         bikeName: selectedBike.name,
         bikeImage: selectedBike.imageUrl,
@@ -339,7 +354,19 @@ export const EditBookingModal: React.FC<EditBookingModalProps> = ({
               returnedAt: `${actualReturnDate}T${actualReturnTime}:00`,
             }
           : {}),
-      });
+      };
+      const affectedBookings = isAdmin && groupBookings.length > 1 ? groupBookings : [booking];
+      await Promise.all(affectedBookings.map(item =>
+        updateBooking(item.id, item.id === booking.id
+          ? bookingFields
+          : {
+              startDate,
+              startTime,
+              bookingSession: getSessionForTime(startTime) === 'pagi' ? 'pagi' : 'siang',
+              ...(item.status === 'selesai' ? {} : { endDate: startDate }),
+            }
+        )
+      ));
 
       if (onSuccess) onSuccess();
       onClose();
@@ -658,7 +685,7 @@ export const EditBookingModal: React.FC<EditBookingModalProps> = ({
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <label className="block text-xs font-bold text-slate-800">
-                  2. Tanggal & Jam Mulai Ambil Unit:
+                2. Tanggal & Jam Mulai Ambil {groupBookings.length > 1 ? 'Semua Unit' : 'Unit'}:
                 </label>
                 <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${
                   rateInfo.isWeekend || rateInfo.isHoliday
@@ -683,6 +710,11 @@ export const EditBookingModal: React.FC<EditBookingModalProps> = ({
                 <span>Samakan ke Waktu Sekarang (Real-Time)</span>
               </button>
             </div>
+            {groupBookings.length > 1 && (
+              <p className="text-[11px] font-semibold text-violet-800">
+                Jadwal ini berlaku untuk semua {groupBookings.length} unit dalam booking grup.
+              </p>
+            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
