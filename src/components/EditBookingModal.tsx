@@ -103,12 +103,22 @@ export const EditBookingModal: React.FC<EditBookingModalProps> = ({
   };
 
   const realTimeNow = getRealTimeNow();
+  const getBookingGroupCode = (item: Booking) =>
+    item.groupBookingCode ||
+    item.notes?.match(/(?:^|\s)\(?Rombongan \d+\/\d+ - (GRP-\d{4}-\d{3})\)?$/i)?.[1];
+  const bookingGroupCode = getBookingGroupCode(booking);
+  const groupScheduleBookings = useMemo(() => {
+    if (bookingGroupCode) {
+      return bookings.filter(item => getBookingGroupCode(item) === bookingGroupCode);
+    }
+    return groupBookings.length > 1 ? groupBookings : [booking];
+  }, [bookingGroupCode, bookings, groupBookings, booking]);
 
-  const sharedBooking = groupBookings.length > 1
-    ? groupBookings.reduce(
+  const sharedBooking = groupScheduleBookings.length > 1
+    ? groupScheduleBookings.reduce(
         (earliest, item) =>
           new Date(item.createdAt).getTime() < new Date(earliest.createdAt).getTime() ? item : earliest,
-        groupBookings[0]
+        groupScheduleBookings[0]
       )
     : booking;
 
@@ -256,7 +266,7 @@ export const EditBookingModal: React.FC<EditBookingModalProps> = ({
 
   // Jadwal yang diubah pada grup harus tersedia untuk seluruh unit.
   const conflictCheck = useMemo(() => {
-    const bookingsToCheck = isAdmin && groupBookings.length > 1 ? groupBookings : [booking];
+    const bookingsToCheck = isAdmin && groupScheduleBookings.length > 1 ? groupScheduleBookings : [booking];
     const conflicts = bookingsToCheck.map(item => {
       const targetBikeId = item.id === booking.id ? bikeId : item.bikeId;
       const targetBike = bikes.find(bike => bike.id === targetBikeId);
@@ -272,7 +282,7 @@ export const EditBookingModal: React.FC<EditBookingModalProps> = ({
     });
 
     return conflicts.find(conflict => conflict.hasConflict) || { hasConflict: false };
-  }, [isAdmin, groupBookings, booking, bikeId, startDate, startTime, bookings, bikes]);
+  }, [isAdmin, groupScheduleBookings, booking, bikeId, startDate, startTime, bookings, bikes]);
 
   const [errorMessage, setErrorMessage] = useState('');
   const [isSaving, setIsSaving] = useState(false);
@@ -355,7 +365,7 @@ export const EditBookingModal: React.FC<EditBookingModalProps> = ({
             }
           : {}),
       };
-      const affectedBookings = isAdmin && groupBookings.length > 1 ? groupBookings : [booking];
+      const affectedBookings = isAdmin && groupScheduleBookings.length > 1 ? groupScheduleBookings : [booking];
       await Promise.all(affectedBookings.map(item =>
         updateBooking(item.id, item.id === booking.id
           ? bookingFields
@@ -436,18 +446,18 @@ export const EditBookingModal: React.FC<EditBookingModalProps> = ({
             </div>
           )}
 
-          {groupBookings.length > 1 && (
+          {groupScheduleBookings.length > 1 && (
             <section className="space-y-3 rounded-2xl border border-violet-200 bg-violet-50/60 p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="text-sm font-extrabold text-violet-950">
-                    Booking Grup — {groupBookings[0].customerName}
+                    Booking Grup — {groupScheduleBookings[0].customerName}
                   </h3>
                   <p className="text-[11px] text-slate-600">
-                    {groupBookings.length} unit dalam satu booking. Pengelolaan unit dan tambahan ada di sini.
+                    {groupScheduleBookings.length} unit dalam satu booking. Pengelolaan unit dan tambahan ada di sini.
                   </p>
                 </div>
-                {groupBookings.some(item => item.status === 'sedang di luar' || item.status === 'aktif') &&
+                {groupScheduleBookings.some(item => item.status === 'sedang di luar' || item.status === 'aktif') &&
                   onReturnGroup && (
                     <button
                       type="button"
@@ -466,7 +476,7 @@ export const EditBookingModal: React.FC<EditBookingModalProps> = ({
               )}
 
               <div className="space-y-2">
-                {groupBookings.map(item => (
+                {groupScheduleBookings.map(item => (
                   <div key={item.id} className="rounded-xl border border-violet-100 bg-white p-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex min-w-0 items-center gap-2">
@@ -575,7 +585,7 @@ export const EditBookingModal: React.FC<EditBookingModalProps> = ({
                 ))}
               </div>
 
-              {isStaffOrAdmin && groupBookings.some(item =>
+              {isStaffOrAdmin && groupScheduleBookings.some(item =>
                 item.status === 'pending' || item.status === 'booking' ||
                 item.status === 'sedang di luar' || item.status === 'aktif'
               ) && onAddBikeToGroup && (
@@ -645,7 +655,7 @@ export const EditBookingModal: React.FC<EditBookingModalProps> = ({
               <div className="flex justify-between border-t border-violet-200 pt-2 text-xs font-extrabold text-violet-950">
                 <span>Total tambahan grup</span>
                 <span>
-                  {formatRupiah(groupBookings.reduce((total, item) => total + getBookingAddonTotal(item), 0))}
+                  {formatRupiah(groupScheduleBookings.reduce((total, item) => total + getBookingAddonTotal(item), 0))}
                 </span>
               </div>
             </section>
@@ -685,7 +695,7 @@ export const EditBookingModal: React.FC<EditBookingModalProps> = ({
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <label className="block text-xs font-bold text-slate-800">
-                2. Tanggal & Jam Mulai Ambil {groupBookings.length > 1 ? 'Semua Unit' : 'Unit'}:
+                2. Tanggal & Jam Mulai Ambil {groupScheduleBookings.length > 1 ? 'Semua Unit' : 'Unit'}:
                 </label>
                 <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${
                   rateInfo.isWeekend || rateInfo.isHoliday
@@ -710,9 +720,9 @@ export const EditBookingModal: React.FC<EditBookingModalProps> = ({
                 <span>Samakan ke Waktu Sekarang (Real-Time)</span>
               </button>
             </div>
-            {groupBookings.length > 1 && (
+            {groupScheduleBookings.length > 1 && (
               <p className="text-[11px] font-semibold text-violet-800">
-                Jadwal ini berlaku untuk semua {groupBookings.length} unit dalam booking grup.
+                Jadwal ini berlaku untuk semua {groupScheduleBookings.length} unit dalam booking grup.
               </p>
             )}
 
