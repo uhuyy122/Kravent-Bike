@@ -23,6 +23,8 @@ import { useApp } from '../context/AppContext';
 import { formatRupiah, formatDateIndo } from '../utils/formatters';
 import { getDateRateInfo, calculateRentalCharge } from '../utils/pricingUtils';
 import { OFFICIAL_ADDONS } from '../data/addons';
+import { canManageOperations } from '../utils/rolePermissions';
+import { getBookingAddonTotal } from '../utils/bookingUtils';
 import {
   checkBikeBookingConflict,
   getSessionForTime,
@@ -32,17 +34,42 @@ import {
 
 interface EditBookingModalProps {
   booking: Booking;
+  groupBookings?: Booking[];
+  availableBikesToAdd?: Bike[];
+  isAddingBike?: boolean;
   onClose: () => void;
   onSuccess?: () => void;
+  onSelectGroupBooking?: (booking: Booking) => void;
+  onAddBikeToGroup?: (bikeId: string) => Promise<void>;
+  onApproveBooking?: (booking: Booking) => void;
+  onStartBooking?: (booking: Booking) => void;
+  onReturnBooking?: (booking: Booking) => void;
+  onSwapBike?: (booking: Booking) => void;
+  onCancelBooking?: (booking: Booking) => void;
+  onShowReceipt?: (booking: Booking) => void;
+  onReturnGroup?: () => void;
 }
 
 export const EditBookingModal: React.FC<EditBookingModalProps> = ({
   booking,
+  groupBookings = [],
+  availableBikesToAdd = [],
+  isAddingBike = false,
   onClose,
   onSuccess,
+  onSelectGroupBooking,
+  onAddBikeToGroup,
+  onApproveBooking,
+  onStartBooking,
+  onReturnBooking,
+  onSwapBike,
+  onCancelBooking,
+  onShowReceipt,
+  onReturnGroup,
 }) => {
   const { bikes, bookings, updateBooking, swapBookingBike, currentRole } = useApp();
   const isAdmin = currentRole === 'admin';
+  const isStaffOrAdmin = canManageOperations(currentRole);
   const officialAddonIds = new Set(OFFICIAL_ADDONS.map(addon => addon.id));
   const [addonQuantities, setAddonQuantities] = useState<Record<string, number>>(() =>
     (booking.addons || []).reduce<Record<string, number>>((quantities, addon) => {
@@ -50,6 +77,15 @@ export const EditBookingModal: React.FC<EditBookingModalProps> = ({
       return quantities;
     }, {})
   );
+  const [showAddBikeForm, setShowAddBikeForm] = useState(false);
+  const [selectedBikeToAdd, setSelectedBikeToAdd] = useState('');
+  const [groupActionError, setGroupActionError] = useState('');
+
+  useEffect(() => {
+    if (!selectedBikeToAdd || !availableBikesToAdd.some(bike => bike.id === selectedBikeToAdd)) {
+      setSelectedBikeToAdd(availableBikesToAdd[0]?.id || '');
+    }
+  }, [availableBikesToAdd, selectedBikeToAdd]);
 
   // Helper waktu real-time sistem saat ini
   const getRealTimeNow = () => {
@@ -139,6 +175,19 @@ export const EditBookingModal: React.FC<EditBookingModalProps> = ({
   };
 
   const selectedBike = bikes.find(b => b.id === bikeId) || bikes[0];
+  const availableBikesForBooking = bikes.filter(bike => {
+    if (bike.id === booking.bikeId) return true;
+    if (bike.status === 'maintenance') return false;
+    return !checkBikeBookingConflict(
+      bike.id,
+      startDate,
+      startTime,
+      startTime,
+      bookings,
+      bike,
+      booking.id
+    ).hasConflict;
+  });
   const addonStockUsageMap = useMemo(() => {
     const usage: Record<string, number> = {};
     OFFICIAL_ADDONS.forEach(addon => {
@@ -360,54 +409,240 @@ export const EditBookingModal: React.FC<EditBookingModalProps> = ({
             </div>
           )}
 
+          {groupBookings.length > 1 && (
+            <section className="space-y-3 rounded-2xl border border-violet-200 bg-violet-50/60 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-extrabold text-violet-950">
+                    Booking Grup — {groupBookings[0].customerName}
+                  </h3>
+                  <p className="text-[11px] text-slate-600">
+                    {groupBookings.length} unit dalam satu booking. Pengelolaan unit dan tambahan ada di sini.
+                  </p>
+                </div>
+                {groupBookings.some(item => item.status === 'sedang di luar' || item.status === 'aktif') &&
+                  onReturnGroup && (
+                    <button
+                      type="button"
+                      onClick={onReturnGroup}
+                      className="rounded-lg bg-emerald-600 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-emerald-700"
+                    >
+                      Kembalikan Semua Unit
+                    </button>
+                  )}
+              </div>
+
+              {groupActionError && (
+                <p className="rounded-lg border border-rose-200 bg-rose-50 p-2 text-xs text-rose-700">
+                  {groupActionError}
+                </p>
+              )}
+
+              <div className="space-y-2">
+                {groupBookings.map(item => (
+                  <div key={item.id} className="rounded-xl border border-violet-100 bg-white p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <img
+                          src={item.bikeImage}
+                          alt={item.bikeName}
+                          className="h-10 w-10 rounded-lg border border-slate-200 object-cover"
+                        />
+                        <div className="min-w-0">
+                          <div className="truncate text-xs font-bold text-slate-900">
+                            {item.bikeName}
+                            <span className="ml-1 font-mono text-[10px] font-medium text-slate-500">
+                              {item.bookingCode}
+                            </span>
+                          </div>
+                          <div className="text-[10px] text-slate-500">
+                            {formatDateIndo(item.startDate)} • {item.actualStartTime || item.startTime} WIB
+                            {item.status === 'selesai' && item.actualReturnTime
+                              ? ` • Kembali ${item.actualReturnTime} WIB`
+                              : ''}
+                          </div>
+                          <div className="text-[10px] font-semibold text-slate-600">
+                            {item.addons?.length ? item.addons.map(addon => (
+                              <div key={addon.id}>
+                                {addon.name} x{addon.quantity} • {formatRupiah(addon.price * addon.quantity)}
+                              </div>
+                            )) : getBookingAddonTotal(item) > 0
+                              ? `Tambahan booking lama: ${formatRupiah(getBookingAddonTotal(item))}`
+                              : 'Tidak ada tambahan'}
+                          </div>
+                        </div>
+                      </div>
+                      <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-1 text-[10px] font-bold text-slate-700">
+                        {item.status}
+                      </span>
+                    </div>
+
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {isAdmin && onSelectGroupBooking && item.id !== booking.id && (
+                        <button
+                          type="button"
+                          onClick={() => onSelectGroupBooking(item)}
+                          className="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-[10px] font-bold text-amber-900 hover:bg-amber-100"
+                        >
+                          Edit Unit
+                        </button>
+                      )}
+                      {item.status === 'pending' && onApproveBooking && (
+                        <button
+                          type="button"
+                          onClick={() => onApproveBooking(item)}
+                          className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[10px] font-bold text-white hover:bg-emerald-700"
+                        >
+                          ACC
+                        </button>
+                      )}
+                      {item.status === 'booking' && onStartBooking && (
+                        <button
+                          type="button"
+                          onClick={() => onStartBooking(item)}
+                          className="rounded-lg bg-sky-600 px-2.5 py-1 text-[10px] font-bold text-white hover:bg-sky-700"
+                        >
+                          Mulai
+                        </button>
+                      )}
+                      {(item.status === 'sedang di luar' || item.status === 'aktif') && onReturnBooking && (
+                        <button
+                          type="button"
+                          onClick={() => onReturnBooking(item)}
+                          className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[10px] font-bold text-white hover:bg-emerald-700"
+                        >
+                          Kembalikan
+                        </button>
+                      )}
+                      {(item.status === 'pending' || item.status === 'booking' ||
+                        item.status === 'sedang di luar' || item.status === 'aktif') && item.id !== booking.id && onSwapBike && (
+                        <button
+                          type="button"
+                          onClick={() => onSwapBike(item)}
+                          className="rounded-lg bg-amber-500 px-2.5 py-1 text-[10px] font-bold text-slate-950 hover:bg-amber-600"
+                        >
+                          Tukar Unit
+                        </button>
+                      )}
+                      {(item.status === 'pending' || item.status === 'booking' ||
+                        item.status === 'sedang di luar' || item.status === 'aktif') && onCancelBooking && (
+                        <button
+                          type="button"
+                          onClick={() => onCancelBooking(item)}
+                          className="rounded-lg bg-rose-500 px-2.5 py-1 text-[10px] font-bold text-white hover:bg-rose-600"
+                        >
+                          Batal
+                        </button>
+                      )}
+                      {onShowReceipt && (
+                        <button
+                          type="button"
+                          onClick={() => onShowReceipt(item)}
+                          className="rounded-lg bg-slate-100 px-2.5 py-1 text-[10px] font-bold text-slate-700 hover:bg-slate-200"
+                        >
+                          Lihat Resi
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {isStaffOrAdmin && groupBookings.some(item =>
+                item.status === 'pending' || item.status === 'booking' ||
+                item.status === 'sedang di luar' || item.status === 'aktif'
+              ) && onAddBikeToGroup && (
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h4 className="text-xs font-extrabold text-emerald-950">Tambahkan Sepeda</h4>
+                      <p className="text-[10px] text-slate-600">
+                        Sepeda baru mengikuti jadwal grup atau mulai disewa sekarang jika grup sedang aktif.
+                      </p>
+                    </div>
+                    {!showAddBikeForm && (
+                      <button
+                        type="button"
+                        onClick={() => setShowAddBikeForm(true)}
+                        className="rounded-lg bg-emerald-600 px-3 py-1.5 text-[10px] font-bold text-white hover:bg-emerald-700"
+                      >
+                        Tambah Sepeda
+                      </button>
+                    )}
+                  </div>
+                  {showAddBikeForm && (
+                    <div className="mt-2 flex flex-col gap-2 sm:flex-row">
+                      <select
+                        value={selectedBikeToAdd}
+                        onChange={event => setSelectedBikeToAdd(event.target.value)}
+                        disabled={isAddingBike || availableBikesToAdd.length === 0}
+                        className="min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800"
+                      >
+                        {availableBikesToAdd.length === 0 ? (
+                          <option value="">Tidak ada sepeda yang tersedia untuk jadwal ini</option>
+                        ) : availableBikesToAdd.map(bike => (
+                          <option key={bike.id} value={bike.id}>
+                            {bike.name} ({bike.licenseNumber})
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        disabled={isAddingBike || !selectedBikeToAdd || availableBikesToAdd.length === 0}
+                        onClick={async () => {
+                          setGroupActionError('');
+                          try {
+                            await onAddBikeToGroup(selectedBikeToAdd);
+                            setShowAddBikeForm(false);
+                          } catch (error) {
+                            setGroupActionError(error instanceof Error ? error.message : 'Gagal menambahkan sepeda.');
+                          }
+                        }}
+                        className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        {isAddingBike ? 'Menyimpan...' : 'Simpan Sepeda'}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isAddingBike}
+                        onClick={() => setShowAddBikeForm(false)}
+                        className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100"
+                      >
+                        Batal
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <div className="flex justify-between border-t border-violet-200 pt-2 text-xs font-extrabold text-violet-950">
+                <span>Total tambahan grup</span>
+                <span>
+                  {formatRupiah(groupBookings.reduce((total, item) => total + getBookingAddonTotal(item), 0))}
+                </span>
+              </div>
+            </section>
+          )}
+
           {/* Section 1: Ganti Unit Sepeda */}
           <div className="space-y-2">
             <label className="block text-xs font-bold text-slate-800">
               1. Pilih / Ganti Unit Sepeda:
             </label>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto p-1 border border-slate-200 rounded-2xl bg-slate-50/50">
-              {bikes.map(b => {
-                const isSelected = b.id === bikeId;
-                const isMaintenance = b.status === 'maintenance';
-                return (
-                  <button
-                    key={b.id}
-                    type="button"
-                    disabled={isMaintenance}
-                    onClick={() => {
-                      setBikeId(b.id);
-                      setErrorMessage('');
-                    }}
-                    className={`flex items-center gap-2.5 p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
-                      isSelected
-                        ? 'bg-white border-emerald-500 ring-2 ring-emerald-500/20 shadow-xs'
-                        : isMaintenance
-                        ? 'opacity-40 bg-slate-100 border-slate-200 cursor-not-allowed'
-                        : 'bg-white border-slate-200 hover:border-slate-300'
-                    }`}
-                  >
-                    <img
-                      src={b.imageUrl}
-                      alt={b.name}
-                      className="w-11 h-11 rounded-lg object-cover border border-slate-200 shrink-0"
-                    />
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between">
-                        <span className="font-bold text-xs text-slate-900 truncate block">
-                          {b.name}
-                        </span>
-                        <span className="text-[9px] font-mono px-1 rounded bg-slate-100 text-slate-600">
-                          {b.licenseNumber}
-                        </span>
-                      </div>
-                      <span className="text-[10px] text-slate-500 block">
-                        {formatRupiah(b.pricePerHour)}/jam • {b.category.toUpperCase()}
-                      </span>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
+            <select
+              value={bikeId}
+              onChange={event => {
+                setBikeId(event.target.value);
+                setErrorMessage('');
+              }}
+              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-semibold text-slate-800"
+            >
+              {availableBikesForBooking.map(bike => (
+                <option key={bike.id} value={bike.id}>
+                  {bike.name} ({bike.licenseNumber})
+                </option>
+              ))}
+            </select>
           </div>
 
           {!isAdmin && (
