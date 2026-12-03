@@ -14,12 +14,15 @@ import {
   DollarSign,
   Zap,
   RefreshCw,
-  Sparkles
+  Sparkles,
+  Plus,
+  Minus
 } from 'lucide-react';
-import { Booking, BookingStatus, Bike, PaymentMethod } from '../types';
+import { Booking, BookingStatus, Bike, PaymentMethod, BookingAddonItem } from '../types';
 import { useApp } from '../context/AppContext';
 import { formatRupiah, formatDateIndo } from '../utils/formatters';
 import { getDateRateInfo, calculateRentalCharge } from '../utils/pricingUtils';
+import { OFFICIAL_ADDONS } from '../data/addons';
 import {
   checkBikeBookingConflict,
   getSessionForTime,
@@ -38,7 +41,15 @@ export const EditBookingModal: React.FC<EditBookingModalProps> = ({
   onClose,
   onSuccess,
 }) => {
-  const { bikes, bookings, updateBooking } = useApp();
+  const { bikes, bookings, updateBooking, swapBookingBike, currentRole } = useApp();
+  const isAdmin = currentRole === 'admin';
+  const officialAddonIds = new Set(OFFICIAL_ADDONS.map(addon => addon.id));
+  const [addonQuantities, setAddonQuantities] = useState<Record<string, number>>(() =>
+    (booking.addons || []).reduce<Record<string, number>>((quantities, addon) => {
+      if (officialAddonIds.has(addon.id)) quantities[addon.id] = addon.quantity;
+      return quantities;
+    }, {})
+  );
 
   // Helper waktu real-time sistem saat ini
   const getRealTimeNow = () => {
@@ -128,6 +139,47 @@ export const EditBookingModal: React.FC<EditBookingModalProps> = ({
   };
 
   const selectedBike = bikes.find(b => b.id === bikeId) || bikes[0];
+  const addonStockUsageMap = useMemo(() => {
+    const usage: Record<string, number> = {};
+    OFFICIAL_ADDONS.forEach(addon => {
+      usage[addon.id] = 0;
+    });
+
+    bookings.forEach(item => {
+      if (
+        item.id === booking.id ||
+        item.status === 'selesai' ||
+        item.status === 'dibatalkan'
+      ) return;
+
+      item.addons?.forEach(addon => {
+        usage[addon.id] = (usage[addon.id] || 0) + addon.quantity;
+      });
+    });
+
+    return usage;
+  }, [bookings, booking.id]);
+
+  const selectedOfficialAddons: BookingAddonItem[] = OFFICIAL_ADDONS.flatMap(addon => {
+    const quantity = addonQuantities[addon.id] || 0;
+    return quantity > 0
+      ? [{ id: addon.id, name: addon.name, price: addon.price, quantity }]
+      : [];
+  });
+  const preservedAddons = (booking.addons || []).filter(addon => !officialAddonIds.has(addon.id));
+  const legacyAddon = !booking.addons?.length && (booking.addonTotalCost || 0) > 0
+    ? [{
+        id: 'legacy_addons',
+        name: 'Tambahan booking sebelumnya',
+        price: booking.addonTotalCost || 0,
+        quantity: 1,
+      }]
+    : [];
+  const updatedAddons = [...preservedAddons, ...legacyAddon, ...selectedOfficialAddons];
+  const updatedAddonTotal = updatedAddons.reduce(
+    (total, addon) => total + addon.price * addon.quantity,
+    0
+  );
 
   // Tarif sewa dihitung berdasarkan waktu mulai dan pengembalian aktual.
   const rentalStartDate = actualStartDate || startDate;
@@ -142,7 +194,7 @@ export const EditBookingModal: React.FC<EditBookingModalProps> = ({
   );
   const baseRentalCost = status === 'selesai' ? rentalCharge.totalPrice : 0;
   const finalTotalPrice = status === 'selesai'
-    ? baseRentalCost + (booking.addonTotalCost || 0)
+    ? baseRentalCost + updatedAddonTotal
     : 0;
 
   // Validasi bentrok jam / double transaksi untuk sepeda & jam baru (mengecualikan booking saat ini!)
@@ -163,6 +215,29 @@ export const EditBookingModal: React.FC<EditBookingModalProps> = ({
 
   const handleSave = async () => {
     if (isSaving) return;
+    if (!isAdmin) {
+      if (bikeId === booking.bikeId) {
+        setErrorMessage('Pilih sepeda lain untuk menukar unit booking.');
+        return;
+      }
+      if (conflictCheck.hasConflict) {
+        setErrorMessage(conflictCheck.message || 'Sepeda bentrok dengan transaksi lain.');
+        return;
+      }
+
+      setIsSaving(true);
+      try {
+        const staffName = currentRole === 'karyawan' ? 'Karyawan Shift' : 'Staff Kravent Bike';
+        await swapBookingBike(booking.id, bikeId, staffName);
+        onClose();
+      } catch (error) {
+        setErrorMessage(error instanceof Error ? error.message : 'Gagal menukar sepeda.');
+      } finally {
+        setIsSaving(false);
+      }
+      return;
+    }
+
     if (!customerPhone.trim()) {
       setErrorMessage('Nomor WhatsApp pelanggan wajib diisi sebelum menyimpan perubahan.');
       return;
@@ -194,6 +269,8 @@ export const EditBookingModal: React.FC<EditBookingModalProps> = ({
         actualStartDate: actualStartDate || booking.actualStartDate,
         actualStartTime: actualStartTime || booking.actualStartTime,
         totalPrice: baseRentalCost,
+        addons: updatedAddons,
+        addonTotalCost: updatedAddonTotal,
         status,
         customerName,
         customerPhone,
@@ -236,14 +313,16 @@ export const EditBookingModal: React.FC<EditBookingModalProps> = ({
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="font-extrabold text-base sm:text-lg text-white">
-                  Edit Booking & Serah Terima
+                  {isAdmin ? 'Edit Booking' : 'Tukar Unit Sepeda'}
                 </h2>
                 <span className="text-xs px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 font-mono font-bold">
                   {booking.bookingCode}
                 </span>
               </div>
               <p className="text-xs text-slate-400">
-                Ganti unit sepeda, ubah jam sewa, tanggal, status pengembalian, atau data pelanggan.
+                {isAdmin
+                  ? 'Ubah tanggal, unit sepeda, dan tambahan opsional booking.'
+                  : 'Pilih sepeda pengganti untuk booking ini.'}
               </p>
             </div>
           </div>
@@ -331,6 +410,14 @@ export const EditBookingModal: React.FC<EditBookingModalProps> = ({
             </div>
           </div>
 
+          {!isAdmin && (
+            <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+              Fitur edit tanggal dan tambahan booking hanya dapat digunakan oleh Admin.
+            </p>
+          )}
+
+          {isAdmin && (
+          <>
           {/* Section 2: Ganti Tanggal dan Jam Mulai */}
           <div className="space-y-3 bg-slate-50 p-4 rounded-2xl border border-slate-200">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -431,6 +518,65 @@ export const EditBookingModal: React.FC<EditBookingModalProps> = ({
                   ? `Durasi aktual ${rentalCharge.durationHours.toFixed(2)} jam • ${formatRupiah(baseRentalCost)}`
                   : `Tarif ${formatRupiah(rateInfo.ratePerHour)}/jam • dihitung saat pengembalian`}
               </span>
+            </div>
+          </div>
+
+          {/* Tambahan Opsional */}
+          <div className="space-y-3 rounded-2xl border border-violet-200 bg-violet-50/60 p-4">
+            <div>
+              <label className="block text-xs font-bold text-slate-800">
+                Tambahan Opsional
+              </label>
+              <p className="mt-1 text-[11px] text-slate-500">
+                Atur perlengkapan tambahan untuk booking ini. Stok aktif diperhitungkan.
+              </p>
+            </div>
+            <div className="space-y-2">
+              {OFFICIAL_ADDONS.map(addon => {
+                const quantity = addonQuantities[addon.id] || 0;
+                const available = Math.max(0, addon.maxStock - (addonStockUsageMap[addon.id] || 0));
+                return (
+                  <div key={addon.id} className="flex items-center justify-between gap-3 rounded-xl border border-violet-100 bg-white p-3">
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-slate-800">{addon.icon} {addon.name}</div>
+                      <div className="text-[10px] text-slate-500">
+                        {formatRupiah(addon.price)} / item • Stok tersedia: {available}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        aria-label={`Kurangi ${addon.name}`}
+                        disabled={quantity === 0}
+                        onClick={() => setAddonQuantities(current => ({
+                          ...current,
+                          [addon.id]: Math.max(0, (current[addon.id] || 0) - 1),
+                        }))}
+                        className="rounded-lg border border-slate-200 p-1.5 text-slate-600 disabled:opacity-40"
+                      >
+                        <Minus className="h-3.5 w-3.5" />
+                      </button>
+                      <span className="w-5 text-center text-xs font-bold text-slate-800">{quantity}</span>
+                      <button
+                        type="button"
+                        aria-label={`Tambah ${addon.name}`}
+                        disabled={quantity >= available}
+                        onClick={() => setAddonQuantities(current => ({
+                          ...current,
+                          [addon.id]: (current[addon.id] || 0) + 1,
+                        }))}
+                        className="rounded-lg border border-slate-200 p-1.5 text-slate-600 disabled:opacity-40"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="flex justify-between border-t border-violet-200 pt-2 text-xs font-bold text-violet-900">
+              <span>Total tambahan</span>
+              <span>{formatRupiah(updatedAddonTotal)}</span>
             </div>
           </div>
 
@@ -647,6 +793,8 @@ export const EditBookingModal: React.FC<EditBookingModalProps> = ({
               {formatRupiah(finalTotalPrice)}
             </span>
           </div>
+          </>
+          )}
         </div>
 
         {/* Footer */}
@@ -669,7 +817,7 @@ export const EditBookingModal: React.FC<EditBookingModalProps> = ({
             }`}
           >
             <Save className="w-4 h-4" />
-            <span>{isSaving ? 'Menyimpan...' : 'Simpan Perubahan'}</span>
+            <span>{isSaving ? 'Menyimpan...' : isAdmin ? 'Simpan Perubahan' : 'Simpan Tukar Sepeda'}</span>
           </button>
         </div>
       </div>

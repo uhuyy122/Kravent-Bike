@@ -827,6 +827,17 @@ export const BookingList: React.FC = () => {
                             Detail
                           </button>
 
+                          {isAdmin && (
+                            <button
+                              onClick={() => setEditingBooking(primary)}
+                              className="px-2.5 py-1 bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold rounded-lg text-[11px] transition-colors cursor-pointer shadow-2xs flex items-center gap-1"
+                              title="Edit tanggal, sepeda, dan tambahan booking (Admin)"
+                            >
+                              <Pencil className="h-3 w-3" />
+                              Edit
+                            </button>
+                          )}
+
                           {isStaffOrAdmin && groupStatus === 'sedang di luar' && (
                             <button
                               onClick={() => handleReturnGroupBooking(primary)}
@@ -1005,6 +1016,16 @@ export const BookingList: React.FC = () => {
                   </div>
 
                   <div className="mt-3 flex flex-wrap gap-2">
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        onClick={() => setEditingBooking(item)}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-[11px] font-bold text-amber-900 hover:bg-amber-100"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                        Edit Booking
+                      </button>
+                    )}
                     {item.status === 'pending' && isStaffOrAdmin && (
                       <>
                         <button
