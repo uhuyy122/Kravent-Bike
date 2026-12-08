@@ -7,15 +7,12 @@ let pool: Pool | undefined;
 export const getTiDBPool = () => {
   if (pool) return pool;
 
-  const host = process.env.DB_HOST?.trim() || process.env.TIDB_HOST?.trim();
-  const user = process.env.DB_USER?.trim() || process.env.TIDB_USER?.trim();
-  const password = process.env.DB_PASSWORD?.trim() || process.env.TIDB_PASSWORD?.trim();
-  const database = process.env.DB_NAME?.trim() || process.env.TIDB_DATABASE?.trim();
+  const { TIDB_HOST, TIDB_USER, TIDB_PASSWORD, TIDB_DATABASE } = process.env;
   const missingSettings = Object.entries({
-    DB_HOST: host,
-    DB_USER: user,
-    DB_PASSWORD: password,
-    DB_NAME: database,
+    TIDB_HOST,
+    TIDB_USER,
+    TIDB_PASSWORD,
+    TIDB_DATABASE,
   })
     .filter(([name, value]) => {
       const configuredValue = value?.trim();
@@ -27,21 +24,15 @@ export const getTiDBPool = () => {
     })
     .map(([name]) => name);
   if (missingSettings.length > 0) {
-    throw new Error(`Konfigurasi database belum lengkap: ${missingSettings.join(', ')}.`);
+    throw new Error(`Konfigurasi TiDB belum lengkap: ${missingSettings.join(', ')}.`);
   }
 
-  const defaultPort = process.env.TIDB_HOST && !process.env.DB_HOST ? '4000' : '3306';
-  const port = Number(process.env.DB_PORT || process.env.TIDB_PORT || defaultPort);
+  const port = Number(process.env.TIDB_PORT || 4000);
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
-    throw new Error('DB_PORT tidak valid.');
+    throw new Error('TIDB_PORT tidak valid.');
   }
 
-  const sslSetting = (process.env.DB_SSL || 'true').trim().toLowerCase();
-  if (sslSetting !== 'true' && sslSetting !== '1') {
-    throw new Error('DB_SSL harus true karena koneksi TiDB Cloud wajib menggunakan TLS.');
-  }
-
-  const caSetting = (process.env.DB_SSL_CA || process.env.TIDB_SSL_CA)?.replace(/\\n/g, '\n');
+  const caSetting = process.env.TIDB_SSL_CA?.replace(/\\n/g, '\n');
   let ca: string | undefined;
   if (caSetting) {
     if (caSetting.trimStart().startsWith('-----BEGIN CERTIFICATE-----')) {
@@ -51,24 +42,23 @@ export const getTiDBPool = () => {
         ca = readFileSync(caSetting, 'utf8');
       } catch {
         throw new Error(
-          'DB_SSL_CA bukan PEM yang valid dan file sertifikat tidak dapat dibaca.'
+          'TIDB_SSL_CA bukan PEM yang valid dan file sertifikat tidak dapat dibaca. Di Vercel gunakan isi PEM, bukan path file lokal.'
         );
       }
     }
   }
 
   pool = createPool({
-    host,
+    host: TIDB_HOST,
     port,
-    user,
-    password,
-    database,
+    user: TIDB_USER,
+    password: TIDB_PASSWORD,
+    database: TIDB_DATABASE,
     ssl: {
       rejectUnauthorized: true,
       ...(ca ? { ca } : {}),
     },
     connectionLimit: 5,
-    connectTimeout: 10000,
     dateStrings: true,
     decimalNumbers: true,
     timezone: 'Z',
