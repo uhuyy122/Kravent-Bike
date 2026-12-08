@@ -177,8 +177,8 @@ const main = async () => {
   const pool = getTiDBPool();
 
   try {
-    const databaseName = process.env.TIDB_DATABASE;
-    if (!databaseName) throw new Error('TIDB_DATABASE belum dikonfigurasi.');
+    const databaseName = process.env.DB_NAME || process.env.TIDB_DATABASE;
+    if (!databaseName) throw new Error('DB_NAME belum dikonfigurasi.');
     const [existingTables] = await pool.execute(
       'SELECT TABLE_NAME AS table_name FROM information_schema.tables WHERE table_schema = ?',
       [databaseName]
