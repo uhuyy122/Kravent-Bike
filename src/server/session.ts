@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type { RowDataPacket } from 'mysql2';
-import { getTiDBPool } from './tidb.js';
+import { getDatabasePool } from './database.js';
 
 const sessionLifetimeMs = 90 * 24 * 60 * 60_000;
 
@@ -37,7 +37,7 @@ export const getSession = async (
 ): Promise<{ uid: string; role: SessionRole } | null> => {
   if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
 
-  const [rows] = await getTiDBPool().execute<SessionRow[]>(
+  const [rows] = await getDatabasePool().execute<SessionRow[]>(
     `SELECT uid, role, role_expires_at_ms
      FROM app_sessions
      WHERE token_hash = ? AND expires_at_ms > ?
@@ -54,7 +54,7 @@ export const getSession = async (
     (!session.role_expires_at_ms || Number(session.role_expires_at_ms) <= Date.now())
   ) {
     role = 'customer';
-    await getTiDBPool().execute(
+    await getDatabasePool().execute(
       `UPDATE app_sessions
        SET role = 'customer', role_expires_at_ms = NULL
        WHERE uid = ?
@@ -71,7 +71,7 @@ export const getSessionUid = async (token: string): Promise<string | null> =>
 
 export const setSessionRole = async (uid: string, role: SessionRole): Promise<void> => {
   const roleExpiresAt = role === 'customer' ? null : Date.now() + staffRoleLifetimeMs;
-  await getTiDBPool().execute(
+  await getDatabasePool().execute(
     'UPDATE app_sessions SET role = ?, role_expires_at_ms = ? WHERE uid = ?',
     [role, roleExpiresAt, uid]
   );
@@ -85,7 +85,7 @@ export const issueOrRefreshSession = async (
   const expiresAt = now + sessionLifetimeMs;
 
   if (existingUid && existingToken) {
-    await getTiDBPool().execute(
+    await getDatabasePool().execute(
       'UPDATE app_sessions SET expires_at_ms = ? WHERE uid = ? AND token_hash = ?',
       [expiresAt, existingUid, hashToken(existingToken)]
     );
@@ -94,11 +94,11 @@ export const issueOrRefreshSession = async (
 
   const uid = randomUUID();
   const token = randomBytes(32).toString('base64url');
-  await getTiDBPool().execute(
+  await getDatabasePool().execute(
     'DELETE FROM app_sessions WHERE expires_at_ms <= ?',
     [now]
   );
-  await getTiDBPool().execute(
+  await getDatabasePool().execute(
     `INSERT INTO app_sessions (uid, token_hash, expires_at_ms, role)
      VALUES (?, ?, ?, 'customer')`,
     [uid, hashToken(token), expiresAt]

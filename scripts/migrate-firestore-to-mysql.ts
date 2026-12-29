@@ -1,9 +1,8 @@
 import 'dotenv/config';
-import { mkdir, writeFile } from 'node:fs/promises';
-import path from 'node:path';
 import { cert, deleteApp, initializeApp } from 'firebase-admin/app';
 import { FieldPath, getFirestore, type QueryDocumentSnapshot } from 'firebase-admin/firestore';
-import { escape as escapeSql, type SqlValue } from 'mysql2';
+import type { ExecuteValues } from 'mysql2';
+import { getDatabasePool } from '../src/server/database.js';
 
 const tables = ['bikes', 'bookings', 'expenses', 'financial_settings'] as const;
 type TableName = (typeof tables)[number];
@@ -45,7 +44,7 @@ const dateColumns = new Set([
   'start_date', 'end_date', 'actual_start_date', 'actual_return_date', 'expense_date',
 ]);
 
-const toSqlValue = (value: unknown): SqlValue => {
+const toExecuteValue = (value: unknown): ExecuteValues => {
   if (
     value === null ||
     typeof value === 'string' ||
@@ -57,7 +56,7 @@ const toSqlValue = (value: unknown): SqlValue => {
   ) {
     return value;
   }
-  throw new Error('Nilai kolom tidak dapat diekspor sebagai SQL.');
+  throw new Error('Nilai kolom tidak dapat disimpan ke MySQL/MariaDB.');
 };
 
 const toColumn = (key: string) => {
@@ -81,11 +80,14 @@ const normalizeValue = (column: string, rawValue: unknown) => {
       : value.toISOString().replace('T', ' ').replace('Z', '');
   }
   if (jsonColumns.has(column) && value !== null && typeof value === 'object') {
-    value = JSON.stringify(value);
-  } else if (typeof value === 'boolean') {
-    value = value ? 1 : 0;
-  } else if (typeof value === 'object' && value !== null) {
-    throw new Error(`Kolom ${column} berisi tipe data yang tidak didukung.`);
+    return JSON.stringify(value);
+  }
+  if (
+    typeof value === 'object' &&
+    value !== null &&
+    !Buffer.isBuffer(value)
+  ) {
+    throw new Error(`Nilai kolom ${column} tidak dapat dikonversi.`);
   }
   if (datetimeColumns.has(column) && typeof value === 'string') {
     const parsedDate = new Date(value);
@@ -98,41 +100,35 @@ const normalizeValue = (column: string, rawValue: unknown) => {
   return value;
 };
 
-const getServiceAccount = () => {
+const getCredentials = () => {
   const serviceAccountJson = process.env.FIREBASE_ADMIN_SERVICE_ACCOUNT_JSON;
   const databaseId = process.env.FIRESTORE_DATABASE_ID;
   if (!serviceAccountJson || !databaseId) {
-    throw new Error('FIREBASE_ADMIN_SERVICE_ACCOUNT_JSON dan FIRESTORE_DATABASE_ID wajib diisi di .env.');
+    throw new Error('FIREBASE_ADMIN_SERVICE_ACCOUNT_JSON dan FIRESTORE_DATABASE_ID wajib diisi.');
   }
+
   const serviceAccount = JSON.parse(serviceAccountJson) as {
     project_id?: string;
     client_email?: string;
     private_key?: string;
   };
   if (!serviceAccount.project_id || !serviceAccount.client_email || !serviceAccount.private_key) {
-    throw new Error('Service Account Firebase tidak memiliki project_id, client_email, atau private_key.');
+    throw new Error('Service account Firebase tidak memiliki project_id, client_email, atau private_key.');
   }
   return { serviceAccount, databaseId };
 };
 
-const insertStatement = (table: TableName, row: Record<string, unknown>) => {
-  const fields = Object.keys(row);
-  const updates = fields.filter(field => field !== 'id');
-  const updateClause = updates.length
-    ? ` ON DUPLICATE KEY UPDATE ${updates.map(field => `\`${field}\` = VALUES(\`${field}\`)`).join(', ')}`
-    : '';
-  return `INSERT INTO \`${table}\` (${fields.map(field => `\`${field}\``).join(', ')}) VALUES (${fields.map(field => escapeSql(toSqlValue(row[field]))).join(', ')})${updateClause};`;
-};
-
-const exportCollection = async (
+const migrateCollection = async (
   database: ReturnType<typeof getFirestore>,
+  pool: ReturnType<typeof getDatabasePool>,
   table: TableName
 ) => {
-  const statements: string[] = [];
+  const source = database.collection(table);
   let cursor: QueryDocumentSnapshot | undefined;
+  let migrated = 0;
 
   while (true) {
-    let query = database.collection(table).orderBy(FieldPath.documentId()).limit(300);
+    let query = source.orderBy(FieldPath.documentId()).limit(300);
     if (cursor) query = query.startAfter(cursor);
     const snapshot = await query.get();
     if (snapshot.empty) break;
@@ -143,23 +139,32 @@ const exportCollection = async (
         const column = toColumn(key);
         if (column === 'id') continue;
         if (!allowedColumns[table].has(column)) {
-          throw new Error(`Kolom ${key} pada ${table}/${document.id} tidak ada di skema TiDB.`);
+          throw new Error(`Kolom ${key} pada ${table}/${document.id} tidak ada di skema MySQL/MariaDB.`);
         }
         row[column] = normalizeValue(column, value);
       }
-      statements.push(insertStatement(table, row));
+
+      const fields = Object.keys(row);
+      const updateFields = fields.filter(field => field !== 'id');
+      const updateClause = updateFields.length
+        ? ` ON DUPLICATE KEY UPDATE ${updateFields.map(field => `\`${field}\` = VALUES(\`${field}\`)`).join(', ')}`
+        : '';
+      await pool.execute(
+        `INSERT INTO \`${table}\` (${fields.map(field => `\`${field}\``).join(', ')}) VALUES (${fields.map(() => '?').join(', ')})${updateClause}`,
+        fields.map(field => toExecuteValue(row[field]))
+      );
+      migrated += 1;
     }
 
     cursor = snapshot.docs[snapshot.docs.length - 1];
     if (snapshot.size < 300) break;
   }
 
-  return statements;
+  console.log(`${table}: ${migrated} dokumen disalin.`);
 };
 
 const main = async () => {
-  const { serviceAccount, databaseId } = getServiceAccount();
-  const outputPath = path.resolve(process.argv[2] || 'database/firestore-to-tidb.sql');
+  const { serviceAccount, databaseId } = getCredentials();
   const adminApp = initializeApp({
     credential: cert({
       projectId: serviceAccount.project_id!,
@@ -167,30 +172,36 @@ const main = async () => {
       privateKey: serviceAccount.private_key!.replace(/\\n/g, '\n'),
     }),
     projectId: serviceAccount.project_id,
-  }, 'firestore-to-tidb-sql-export');
+  }, 'firestore-to-mysql-migration');
+  const database = getFirestore(adminApp, databaseId);
+  const pool = getDatabasePool();
 
   try {
-    const database = getFirestore(adminApp, databaseId);
-    const statements = ['USE `kravent_bike`;'];
-    const counts: string[] = [];
-    for (const table of tables) {
-      const tableStatements = await exportCollection(database, table);
-      statements.push(`-- ${table}: ${tableStatements.length} records`);
-      statements.push(...tableStatements);
-      counts.push(`${table}=${tableStatements.length}`);
+    const databaseName = process.env.DB_NAME;
+    if (!databaseName) throw new Error('DB_NAME belum dikonfigurasi.');
+    const [existingTables] = await pool.execute(
+      'SELECT TABLE_NAME AS table_name FROM information_schema.tables WHERE table_schema = ?',
+      [databaseName]
+    );
+    const availableTables = new Set(
+      (existingTables as { table_name: string }[]).map(row => row.table_name)
+    );
+    const missingTables = tables.filter(table => !availableTables.has(table));
+    if (missingTables.length) {
+      throw new Error(`Tabel MySQL/MariaDB belum tersedia: ${missingTables.join(', ')}. Jalankan database/rumahweb_mysql_schema.sql terlebih dahulu.`);
     }
 
-    await mkdir(path.dirname(outputPath), { recursive: true });
-    await writeFile(outputPath, `${statements.join('\n')}\n`, 'utf8');
-    console.log(`SQL berhasil dibuat di ${outputPath}`);
-    console.log(`Jumlah data: ${counts.join(', ')}`);
-    console.log('File berisi data pelanggan. Jangan dibagikan atau commit ke Git.');
+    for (const table of tables) {
+      await migrateCollection(database, pool, table);
+    }
+    console.log('Migrasi Firestore ke MySQL/MariaDB selesai. Data sumber Firestore tidak dihapus.');
   } finally {
+    await pool.end();
     await deleteApp(adminApp);
   }
 };
 
 main().catch(error => {
-  console.error('Ekspor SQL gagal:', error);
+  console.error('Migrasi gagal:', error);
   process.exitCode = 1;
 });

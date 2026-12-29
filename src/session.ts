@@ -1,7 +1,8 @@
 export type AppSessionRole = 'customer' | 'staf' | 'karyawan' | 'admin';
 export type StaffRole = Exclude<AppSessionRole, 'customer'>;
 
-const sessionStorageKey = 'kravent-tidb-session';
+const sessionStorageKey = 'kravent-database-session';
+const previousSessionStorageKey = 'kravent-tidb-session';
 
 interface StoredSession {
   token: string;
@@ -19,6 +20,8 @@ const isSessionRole = (role: unknown): role is AppSessionRole =>
 const getStoredSession = (): StoredSession | null => {
   let stored = sessionStorage.getItem(sessionStorageKey);
   if (!legacySessionMigrated) {
+    sessionStorage.removeItem(previousSessionStorageKey);
+    localStorage.removeItem(previousSessionStorageKey);
     const legacySession = localStorage.getItem(sessionStorageKey);
     if (!stored && legacySession) {
       stored = legacySession;

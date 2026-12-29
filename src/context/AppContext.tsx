@@ -28,7 +28,7 @@ import {
   clearProductionData,
   updateBookingGroup,
   OperationType,
-} from '../tidb';
+} from '../database';
 import { getBookingTotalPrice } from '../utils/bookingUtils';
 import { calculateFinancialBreakdown } from '../utils/financeUtils';
 import {
@@ -46,7 +46,7 @@ import {
   onSnapshot,
   getDocs,
   getDoc
-} from '../tidb';
+} from '../database';
 
 interface FinancialBreakdown {
   grossRevenue: number;
@@ -269,7 +269,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [financialSettings]);
 
   // =========================================================================
-  // TiDB synchronization (polled by the data adapter)
+  // Database synchronization (polled by the data adapter)
   // =========================================================================
   useEffect(() => {
     // 1. Sync Bikes
@@ -555,7 +555,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setBookings(prev => [newBooking, ...prev]);
 
     try {
-      // Simpan booking ke TiDB dengan membersihkan field undefined
+      // Simpan booking dengan membersihkan field undefined
       await setDoc(doc(db, 'bookings', newBooking.id), cleanForFirestore(newBooking));
 
       if (isRentalBikeReserved(newBooking.status)) {
@@ -843,7 +843,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       )
     );
 
-    // Sync TiDB
+    // Sync database
     try {
       await Promise.all(targetBookings.flatMap(b => [
         updateDoc(doc(db, 'bookings', b.id), {
@@ -928,7 +928,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       })
     );
 
-    // Sync TiDB
+    // Sync database
     try {
       if (oldBike) {
         await updateDoc(doc(db, 'bikes', oldBike.id), { status: 'tersedia' });
@@ -1024,7 +1024,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setSelectedMonth(getTodayDateStr().slice(0, 7));
 
     try {
-      // Reset TiDB
+      // Reset database
       for (const b of INITIAL_BIKES) {
         await setDoc(doc(db, 'bikes', b.id), cleanForFirestore(b));
       }

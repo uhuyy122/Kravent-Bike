@@ -1,6 +1,7 @@
+import type { Request, Response } from 'express';
 import { getVerifiedSession } from '../src/server/session.js';
 import type { SessionRole } from '../src/server/session.js';
-import { getTiDBPool } from '../src/server/tidb.js';
+import { getDatabasePool } from '../src/server/database.js';
 import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
 import { MAX_BOOKING_START_TIME, MAX_RETURN_TIME } from '../src/utils/scheduleUtils.js';
 import { OFFICIAL_ADDONS } from '../src/data/addons.js';
@@ -8,18 +9,6 @@ import { OFFICIAL_ADDONS } from '../src/data/addons.js';
 type SqlParameter = string | number | bigint | boolean | Date | Buffer | Uint8Array | null;
 
 type TableName = 'bikes' | 'bookings' | 'expenses' | 'financial_settings';
-
-interface ApiRequest {
-  method?: string;
-  url?: string;
-  headers: Record<string, string | string[] | undefined>;
-  body?: unknown;
-}
-
-interface ApiResponse {
-  status: (statusCode: number) => ApiResponse;
-  json: (body: Record<string, unknown>) => void;
-}
 
 const columns: Record<TableName, Set<string>> = {
   bikes: new Set([
@@ -284,12 +273,12 @@ const getAddonStockError = async (
   return null;
 };
 
-export default async function handler(request: ApiRequest, response: ApiResponse) {
+export default async function handler(request: Request, response: Response) {
   try {
     const session = await getVerifiedSession(request);
     const { role } = session;
     const url = new URL(request.url || '/api/data', 'http://localhost');
-    const pool = getTiDBPool();
+    const pool = getDatabasePool();
 
     if (url.searchParams.get('action') === 'clear-production-data') {
       if (request.method !== 'POST') {
@@ -733,7 +722,7 @@ export default async function handler(request: ApiRequest, response: ApiResponse
 
     return response.status(405).json({ error: 'Metode request tidak didukung.' });
   } catch (error) {
-    console.error('TiDB API request failed:', error);
+    console.error('Database API request failed:', error);
     const message = error instanceof Error ? error.message : 'Kesalahan server.';
     const statusCode = message.includes('Autentikasi') ? 401
       : message.includes('tidak diizinkan') || message.includes('tidak valid') || message.includes('wajib') ? 400

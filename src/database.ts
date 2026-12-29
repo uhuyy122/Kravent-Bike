@@ -87,7 +87,7 @@ export enum OperationType {
 }
 
 export function handleFirestoreError(error: unknown, operationType: OperationType, path: string | null) {
-  console.error('TiDB operation failed:', JSON.stringify({
+  console.error('Database operation failed:', JSON.stringify({
     error: error instanceof Error ? error.message : String(error),
     operationType,
     path,

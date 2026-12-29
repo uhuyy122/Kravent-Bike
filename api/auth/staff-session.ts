@@ -1,22 +1,12 @@
+import type { Request, Response } from 'express';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import type { RowDataPacket } from 'mysql2';
-import { getTiDBPool } from '../../src/server/tidb.js';
+import { getDatabasePool } from '../../src/server/database.js';
 import {
   getSession,
   setSessionRole,
   type SessionRole,
 } from '../../src/server/session.js';
-
-interface ApiRequest {
-  method?: string;
-  headers: Record<string, string | string[] | undefined>;
-  body?: unknown;
-}
-
-interface ApiResponse {
-  status: (statusCode: number) => ApiResponse;
-  json: (body: Record<string, unknown>) => void;
-}
 
 interface AttemptRow extends RowDataPacket {
   window_started_at_ms: number;
@@ -24,14 +14,14 @@ interface AttemptRow extends RowDataPacket {
   locked_until_ms: number;
 }
 
-const getBearerToken = (request: ApiRequest): string | undefined => {
+const getBearerToken = (request: Request): string | undefined => {
   const authorization = request.headers.authorization;
   const token = (Array.isArray(authorization) ? authorization[0] : authorization)
     ?.replace(/^Bearer\s+/i, '');
   return token && /^[A-Za-z0-9_-]{43}$/.test(token) ? token : undefined;
 };
 
-const getRequestIp = (request: ApiRequest): string => {
+const getRequestIp = (request: Request): string => {
   const realIp = request.headers['x-real-ip'];
   if (typeof realIp === 'string' && realIp.trim()) return realIp.trim();
   const forwardedFor = request.headers['x-forwarded-for'];
@@ -41,9 +31,9 @@ const getRequestIp = (request: ApiRequest): string => {
   return 'unknown';
 };
 
-const isRateLimited = async (request: ApiRequest): Promise<boolean> => {
+const isRateLimited = async (request: Request): Promise<boolean> => {
   const subjectHash = createHash('sha256').update(getRequestIp(request)).digest('hex');
-  const [rows] = await getTiDBPool().execute<AttemptRow[]>(
+  const [rows] = await getDatabasePool().execute<AttemptRow[]>(
     `SELECT window_started_at_ms, attempts, locked_until_ms
      FROM app_staff_pin_attempts
      WHERE subject_hash = ?
@@ -53,8 +43,8 @@ const isRateLimited = async (request: ApiRequest): Promise<boolean> => {
   return Number(rows[0]?.locked_until_ms ?? 0) > Date.now();
 };
 
-const recordFailedAttempt = async (request: ApiRequest): Promise<boolean> => {
-  const pool = getTiDBPool();
+const recordFailedAttempt = async (request: Request): Promise<boolean> => {
+  const pool = getDatabasePool();
   const connection = await pool.getConnection();
   const now = Date.now();
   const subjectHash = createHash('sha256').update(getRequestIp(request)).digest('hex');
@@ -101,9 +91,9 @@ const recordFailedAttempt = async (request: ApiRequest): Promise<boolean> => {
   }
 };
 
-const clearFailedAttempts = async (request: ApiRequest): Promise<void> => {
+const clearFailedAttempts = async (request: Request): Promise<void> => {
   const subjectHash = createHash('sha256').update(getRequestIp(request)).digest('hex');
-  await getTiDBPool().execute(
+  await getDatabasePool().execute(
     `UPDATE app_staff_pin_attempts
      SET attempts = 0, locked_until_ms = 0, window_started_at_ms = ?
      WHERE subject_hash = ?`,
@@ -130,7 +120,7 @@ const pinsMatch = (provided: string, expected: string): boolean => {
   return timingSafeEqual(providedHash, expectedHash);
 };
 
-export default async function handler(request: ApiRequest, response: ApiResponse) {
+export default async function handler(request: Request, response: Response) {
   if (request.method !== 'POST' && request.method !== 'DELETE') {
     return response.status(405).json({ error: 'Metode request tidak didukung.' });
   }

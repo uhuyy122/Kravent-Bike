@@ -513,7 +513,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
     }
   };
 
-  // Submit Customer ➔ Simpan Pending ke TiDB + Buka WhatsApp Admin
+  // Submit Customer ➔ Simpan Pending ke database + Buka WhatsApp Admin
   const handleCustomerSendWhatsApp = async (e: React.FormEvent) => {
     e.preventDefault();
 

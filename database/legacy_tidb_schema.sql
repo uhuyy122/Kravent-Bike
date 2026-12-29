@@ -1,4 +1,4 @@
-  -- Skema TiDB untuk data aplikasi.
+  -- Legacy schema for the previous TiDB deployment. Do not import this for Rumahweb.
   -- Jalankan seluruh file ini di TiDB Cloud atau TiDB Server.
 
   CREATE DATABASE IF NOT EXISTS kravent_bike

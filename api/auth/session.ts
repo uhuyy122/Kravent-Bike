@@ -1,55 +1,48 @@
+import type { Request, Response } from 'express';
 import { getSession, issueOrRefreshSession } from '../../src/server/session.js';
 
-interface ApiRequest {
-  method?: string;
-  headers: Record<string, string | string[] | undefined>;
-}
-
-interface ApiResponse {
-  status: (statusCode: number) => ApiResponse;
-  json: (body: Record<string, unknown>) => void;
-}
-
 const getSafeErrorMessage = (message: string, code?: string) => {
-  if (message.startsWith('Konfigurasi TiDB belum lengkap:') ||
-    message.startsWith('TIDB_SSL_CA bukan PEM yang valid')) {
+  if (message.startsWith('Konfigurasi database belum lengkap:')) {
+    return 'Database belum dikonfigurasi. Isi DB_HOST, DB_USER, DB_PASSWORD, dan DB_NAME di .env lokal atau pengaturan environment hosting.';
+  }
+  if (message.startsWith('DB_SSL_CA bukan PEM yang valid')) {
     return message;
   }
 
   switch (code) {
     case 'ER_ACCESS_DENIED_ERROR':
-      return 'TiDB menolak akses. Periksa TIDB_USER, TIDB_PASSWORD, dan hak akses pengguna database.';
+      return 'Database menolak akses. Periksa DB_USER, DB_PASSWORD, dan hak akses pengguna database.';
     case 'ER_BAD_DB_ERROR':
-      return 'Database TiDB tidak ditemukan. Periksa TIDB_DATABASE.';
+      return 'Database tidak ditemukan. Periksa DB_NAME.';
     case 'ER_NO_SUCH_TABLE':
-      return 'Tabel aplikasi belum tersedia. Jalankan database/tidb_schema.sql pada database TiDB.';
+      return 'Tabel aplikasi belum tersedia. Jalankan database/rumahweb_mysql_schema.sql melalui phpMyAdmin.';
     case 'ENOTFOUND':
-      return 'Host TiDB tidak ditemukan. Periksa TIDB_HOST.';
+      return 'Host database tidak ditemukan. Periksa DB_HOST.';
     case 'ETIMEDOUT':
     case 'ECONNREFUSED':
     case 'EHOSTUNREACH':
     case 'ECONNRESET':
-      return 'Vercel tidak dapat menjangkau TiDB. Periksa alamat dan port, serta IP Access List TiDB Cloud.';
+      return 'Server tidak dapat menjangkau database. Periksa DB_HOST dan DB_PORT.';
     case 'CERT_HAS_EXPIRED':
     case 'UNABLE_TO_VERIFY_LEAF_SIGNATURE':
     case 'SELF_SIGNED_CERT_IN_CHAIN':
     case 'ERR_TLS_CERT_ALTNAME_INVALID':
-      return 'Verifikasi TLS TiDB gagal. Periksa TIDB_SSL_CA; di Vercel gunakan isi PEM, bukan path file.';
+      return 'Verifikasi TLS database gagal. Periksa konfigurasi DB_SSL dan DB_SSL_CA.';
     default:
       return code && /^[A-Z0-9_]+$/.test(code)
-        ? `Gagal terhubung ke TiDB (kode ${code}).`
-        : 'Gagal terhubung ke TiDB. Periksa konfigurasi dan akses jaringan.';
+        ? `Gagal terhubung ke database (kode ${code}).`
+        : 'Gagal terhubung ke database. Periksa konfigurasi dan akses jaringan.';
   }
 };
 
-const getBearerToken = (request: ApiRequest): string | undefined => {
+const getBearerToken = (request: Request): string | undefined => {
   const authorization = request.headers.authorization;
   const value = (Array.isArray(authorization) ? authorization[0] : authorization)
     ?.replace(/^Bearer\s+/i, '');
   return value && /^[A-Za-z0-9_-]{43}$/.test(value) ? value : undefined;
 };
 
-export default async function handler(request: ApiRequest, response: ApiResponse) {
+export default async function handler(request: Request, response: Response) {
   if (request.method !== 'POST') {
     return response.status(405).json({ error: 'Metode request tidak didukung.' });
   }
@@ -67,7 +60,7 @@ export default async function handler(request: ApiRequest, response: ApiResponse
     const code = error && typeof error === 'object' && 'code' in error
       ? String(error.code)
       : undefined;
-    console.error('Gagal membuat sesi TiDB:', { code, message });
+    console.error('Gagal membuat sesi database:', { code, message });
     return response.status(500).json({
       error: getSafeErrorMessage(message, code),
     });

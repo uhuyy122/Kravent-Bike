@@ -114,7 +114,7 @@ export const CinemaScheduleModal: React.FC<CinemaScheduleModalProps> = ({
       return;
     }
     try {
-      // Otomatis simpan pesanan customer ke TiDB dengan status 'pending' (Menunggu ACC Admin)
+      // Otomatis simpan pesanan customer dengan status 'pending' (Menunggu ACC Admin)
       const newBook = await addBooking({
         bikeId: bike.id,
         bikeName: bike.name,
